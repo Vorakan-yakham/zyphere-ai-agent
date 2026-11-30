@@ -1,0 +1,95 @@
+{
+  "job": "cinema_cb2cbaff4a",
+  "brief": "geometric motif from concept | สร้างวิดีโอ Vibes จากหัวข้อที่กำลังคุย",
+  "lang": "th",
+  "resolution": [
+    3840,
+    2160
+  ],
+  "new": [
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/photo_01.jpg",
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/photo_03.jpg"
+  ],
+  "archive": [
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/photo_02.jpg"
+  ],
+  "cuts": [
+    {
+      "shot": 1,
+      "camera": "wide / establishing",
+      "start": 0.0,
+      "end": 6.36,
+      "frame": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/frame_01.png",
+      "overlay": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/overlay_01.png",
+      "transition": "cut"
+    },
+    {
+      "shot": 2,
+      "camera": "medium / detail",
+      "start": 6.36,
+      "end": 9.5,
+      "frame": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/frame_02.png",
+      "overlay": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/overlay_02.png",
+      "transition": "xfade(fade,0.6s)"
+    },
+    {
+      "shot": 3,
+      "camera": "close / conclusion",
+      "start": 9.5,
+      "end": 12.5,
+      "frame": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/frame_03.png",
+      "overlay": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/overlay_03.png",
+      "transition": "xfade(fade,0.6s)"
+    }
+  ],
+  "fonts": {
+    "1": {
+      "font": "<_io.BytesIO object at 0x74fe7791f470>",
+      "coverage": {
+        "ok": true,
+        "missing": []
+      }
+    },
+    "2": {
+      "font": "<_io.BytesIO object at 0x74fe7518e2f0>",
+      "coverage": {
+        "ok": true,
+        "missing": []
+      }
+    },
+    "3": {
+      "font": "<_io.BytesIO object at 0x74fe7572abb0>",
+      "coverage": {
+        "ok": true,
+        "missing": []
+      }
+    }
+  },
+  "credits": [
+    {
+      "creator": "Pearson Scott Foresman",
+      "license": "Public domain",
+      "page": "File:Geometric Set (PSF).png",
+      "query": "geometric"
+    },
+    {
+      "creator": "Dietmar Rabich",
+      "license": "CC BY-SA 4.0",
+      "page": "File:Dülmen, Dernekamp, Sonnenaufgang -- 2021 -- 6973-5 (cinematic).jpg",
+      "source": "wikimedia",
+      "query": "cinematic landscape light"
+    },
+    {
+      "creator": "Bob Harvey ",
+      "license": "CC BY-SA 2.0",
+      "page": "File:A professional at work - geograph.org.uk - 4004053.jpg",
+      "source": "wikimedia",
+      "query": "professional creative work"
+    }
+  ],
+  "status": "done",
+  "subtitles": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/subtitles.srt",
+  "video": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_cb2cbaff4a/cinema.mp4",
+  "music": "/media/song_calm_1796028979.mp3",
+  "music_result": "{'ok': True, 'wav': '/media/song_calm_1796028979.wav', 'seconds': 50.4, 'style': 'calm', 'mp3': '/media/song_calm_1796028979.mp3', 'bytes': 1009937}"
+}
