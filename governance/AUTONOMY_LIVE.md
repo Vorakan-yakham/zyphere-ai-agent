@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2026-11-30T12:43:30.718737Z
+เวลา: 2026-12-15T15:31:55.159831Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -23,7 +23,7 @@
 | diffcover | {"ok": false, "summary": {}} |
 | visualprod | {"ok": false, "summary": {}} |
 | coverpub | {"ok": true, "summary": {}} |
-| store_audit | {"ok": true, "summary": {"books": 0}} |
+| store_audit | {"ok": false, "summary": {}} |
 | roadmap | {"ok": true, "summary": {}} |
 | wish | {"ok": true, "summary": {"round": 1}} |
 | revenue_auto | {"ok": true, "summary": {}} |
@@ -42,7 +42,7 @@
 | disciplines | {"ok": true, "summary": {"count": 0}} |
 | brain | {"ok": true, "summary": {"round": 1}} |
 | imagination | {"ok": true, "summary": {}} |
-| media | {"ok": false, "summary": {}} |
+| media | {"ok": true, "summary": {"status": "partial"}} |
 | nudge | {"ok": true, "summary": {"idle": []}} |
 | commerce | {"ok": true, "summary": {"priced": 0}} |
 | value | {"ok": false, "summary": {}} |
@@ -54,11 +54,11 @@
 | security | {"ok": true, "summary": {}} |
 | qa | {"ok": true, "summary": {"keep": 9, "fix": 8}} |
 | jarvis | {"ok": true, "summary": {}} |
-| learner | {"ok": true, "summary": {"sources": 10}} |
+| learner | {"ok": false, "summary": {}} |
 | radar | {"ok": false, "summary": {}} |
 | modernize | {"ok": false, "summary": {}} |
 | next_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse1 | {"ok": true, "fix": null, "keep": null} |
+| reasoning_pulse1 | {"ok": false, "fix": null, "keep": null} |
 | pagefix_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse1 | {"ok": false, "error": "name 'sys' is not defined"} |
 | selfnudge_pulse1 | {"ok": true, "fix": null, "keep": null} |
@@ -92,12 +92,12 @@
 | design_pulse1 | {"ok": false, "error": "name 'sys' is not defined"} |
 | security_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| learner_pulse1 | {"ok": true, "fix": null, "keep": null} |
+| learner_pulse1 | {"ok": false, "error": "name 'sys' is not defined"} |
 | radar_pulse1 | {"ok": false, "error": "name 'sys' is not defined"} |
 | modernize_pulse1 | {"ok": false, "error": "name 'sys' is not defined"} |
 | it_review_pulse1 | {"ok": false, "error": "name 'sys' is not defined"} |
 | next_pulse2 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse2 | {"ok": true, "fix": null, "keep": null} |
+| reasoning_pulse2 | {"ok": false, "fix": null, "keep": null} |
 | pagefix_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse2 | {"ok": false, "error": "name 'sys' is not defined"} |
 | selfnudge_pulse2 | {"ok": true, "fix": null, "keep": null} |
@@ -131,12 +131,12 @@
 | design_pulse2 | {"ok": false, "error": "name 'sys' is not defined"} |
 | security_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse2 | {"ok": true, "fix": null, "keep": null} |
-| learner_pulse2 | {"ok": true, "fix": null, "keep": null} |
+| learner_pulse2 | {"ok": false, "error": "name 'sys' is not defined"} |
 | radar_pulse2 | {"ok": false, "error": "name 'sys' is not defined"} |
 | modernize_pulse2 | {"ok": false, "error": "name 'sys' is not defined"} |
 | it_review_pulse2 | {"ok": false, "error": "name 'sys' is not defined"} |
 | next_pulse3 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse3 | {"ok": false, "fix": null, "keep": null} |
+| reasoning_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse3 | {"ok": false, "error": "name 'sys' is not defined"} |
 | selfnudge_pulse3 | {"ok": true, "fix": null, "keep": null} |
@@ -170,7 +170,7 @@
 | design_pulse3 | {"ok": false, "error": "name 'sys' is not defined"} |
 | security_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse3 | {"ok": true, "fix": null, "keep": null} |
-| learner_pulse3 | {"ok": true, "fix": null, "keep": null} |
+| learner_pulse3 | {"ok": false, "error": "name 'sys' is not defined"} |
 | radar_pulse3 | {"ok": false, "error": "name 'sys' is not defined"} |
 | modernize_pulse3 | {"ok": false, "error": "name 'sys' is not defined"} |
 | it_review_pulse3 | {"ok": false, "error": "name 'sys' is not defined"} |
@@ -209,12 +209,12 @@
 | design_pulse4 | {"ok": false, "error": "name 'sys' is not defined"} |
 | security_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse4 | {"ok": true, "fix": null, "keep": null} |
-| learner_pulse4 | {"ok": true, "fix": null, "keep": null} |
+| learner_pulse4 | {"ok": false, "error": "name 'sys' is not defined"} |
 | radar_pulse4 | {"ok": false, "error": "name 'sys' is not defined"} |
 | modernize_pulse4 | {"ok": false, "error": "name 'sys' is not defined"} |
 | it_review_pulse4 | {"ok": false, "error": "name 'sys' is not defined"} |
 | next_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse5 | {"ok": false, "fix": null, "keep": null} |
+| reasoning_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse5 | {"ok": false, "error": "name 'sys' is not defined"} |
 | selfnudge_pulse5 | {"ok": true, "fix": null, "keep": null} |
@@ -248,7 +248,7 @@
 | design_pulse5 | {"ok": false, "error": "name 'sys' is not defined"} |
 | security_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| learner_pulse5 | {"ok": true, "fix": null, "keep": null} |
+| learner_pulse5 | {"ok": false, "error": "name 'sys' is not defined"} |
 | radar_pulse5 | {"ok": false, "error": "name 'sys' is not defined"} |
 | modernize_pulse5 | {"ok": false, "error": "name 'sys' is not defined"} |
 | it_review_pulse5 | {"ok": false, "error": "name 'sys' is not defined"} |

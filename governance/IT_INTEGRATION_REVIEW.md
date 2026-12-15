@@ -1,6 +1,6 @@
 # IT Integration Review — ตรวจครบวงจรโดยวิศวกร IT
 
-ผ่าน **20/26** · ไม่ผ่าน **6**
+ผ่าน **19/26** · ไม่ผ่าน **7**
 
 | ตรวจ | ผล | หลักฐาน |
 |---|---|---|
@@ -22,7 +22,7 @@
 | covers use local EDSR super-resolution | PASS | 627px endpoint output reconstructed with EDSR x4 |
 | assistant receives live 2026 context | PASS | live context injected into system prompt |
 | admin cannot order (UI + backend) | PASS | buy hidden for owner + 403 at API |
-| store uses 46 real photographic covers | PASS | real images=46 |
+| store uses 46 real photographic covers | FAIL | real images=0 |
 | progress dashboard has 12 departments | PASS | PROGRESS.html cards |
 | all 46 sample files exist | PASS | samples/s_*.html count |
 | prices | FAIL | [Errno 2] No such file or directory: '/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/data/commerce.json' |
