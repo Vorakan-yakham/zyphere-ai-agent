@@ -151,6 +151,11 @@ POST /api/autonomous/start | /api/autonomous/stop | /api/autonomous/trigger
 
 ดูหลักการเขียน/env ทั้งหมดได้ใน `AUTONOMOUS_THINKING.md`
 
+## 7.2 Story Mode (เล่านิทานยาว ๆ)
+
+คำสั่งบังคับ + tool `story` + `POST /api/story/tell` อยู่ใน `STORY_MODE.md`
+เมื่อผู้ใช้พูดคำว่า “นิทาน / เล่าให้ฟัง / story” ระบบจะฉีด directive ให้เล่าแบบมีฉาก ตัวละคร ความตึงเครียด บทสนทนา และตอนจบ ยาว ๆ ไม่ใช่โครงสั้น ๆ
+
 ## 8. ความปลอดภัย
 
 - ไม่มี API key/token ถูกเขียนลงไฟล์ใน repo
