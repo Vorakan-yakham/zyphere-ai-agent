@@ -73,7 +73,7 @@ class AutonomousMind:
         self.sources = list(raw_sources or ["knowledge", "repo"])
         self.interval = max(30, int(interval or os.environ.get("AUTONOMOUS_INTERVAL_SEC", "900") or 900))
         self.initial_delay = max(0, int(initial_delay if initial_delay is not None
-                                        else os.environ.get("AUTONOMOUS_INITIAL_DELAY_SEC", "60") or 60))
+                                        else os.environ.get("AUTONOMOUS_INITIAL_DELAY_SEC", "0") or 0))
         self.max_cycles = int(max_cycles if max_cycles is not None
                               else os.environ.get("AUTONOMOUS_MAX_CYCLES", "0") or 0)
         self.max_questions = max(1, int(max_questions or
