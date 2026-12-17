@@ -1,0 +1,466 @@
+"""Zyphere Autonomous Thinking Engine.
+
+This is the "คิดเองเป็น / คิดเองได้" layer: Zyphere does not wait for a user
+prompt before it thinks. On a timer (or when explicitly triggered) it:
+
+  1. OBSERVE   - read goals, watchlist, knowledge gaps and curiosities
+  2. WONDER    - turn those observations into self-generated questions
+  3. PRIORITISE- score by value, uncertainty and repetition
+  4. THINK     - run the Multi-Agent pipeline (Planner -> ... -> Synthesizer)
+  5. CRITIQUE  - attack its own answer with AdvancedReasoningEngine.critique()
+  6. REFLECT   - decide whether the answer is good enough to keep
+  7. LEARN     - store accepted insights back into the knowledge base (deduped)
+  8. REPEAT    - daemon thread, with a safe interval and optional cycle limit
+
+Design rules:
+- No secret is stored here. Credentials are read from environment only.
+- Offline by default: knowledge + repo sources, LLM disabled unless requested.
+- Every cycle returns a trace; nothing is hidden.
+- Safety gate rejects harmful questions before any reasoning happens.
+"""
+from __future__ import annotations
+
+import os
+import re
+import threading
+import time
+from collections import deque
+
+_BLOCK = ("พนัน", "casino", "gambling", "บาคาร่า", "สล็อต",
+          "ผิดกฎหมาย", "ฆ่า", "ระเบิด", "self-harm")
+_TOKEN_RE = re.compile(r"[A-Za-z0-9\u0E00-\u0E7F]{2,}", re.UNICODE)
+
+
+def _env_bool(name, default=False):
+    raw = os.environ.get(name, "")
+    if not raw:
+        return default
+    return str(raw).strip().lower() not in ("0", "false", "no", "off", "none")
+
+
+def _clip(text, limit=600):
+    return " ".join(str(text or "").split())[:limit]
+
+
+def _tok(text):
+    return set(t.lower() for t in _TOKEN_RE.findall(str(text or "")))
+
+
+def _topic_key(text):
+    return "_".join(sorted(_tok(text)))[:200] or _clip(text, 80).casefold()
+
+
+class AutonomousMind:
+    """Self-initiated thinking loop built on top of the existing AI stack."""
+
+    def __init__(self, multi_agent=None, reasoning=None, knowledge=None, safety=None,
+                 observe_fn=None, learn_fn=None, interval=None, initial_delay=None,
+                 max_cycles=None, max_questions=None, use_llm=None, sources=None,
+                 confidence_min=None, critique_min=None):
+        self.multi_agent = multi_agent
+        self.reasoning = reasoning
+        self.knowledge = knowledge
+        self.safety = safety
+        self.observe_fn = observe_fn
+        self.learn_fn = learn_fn
+
+        self.enabled = _env_bool("AUTONOMOUS_THINKING", True)
+        self.use_llm = _env_bool("AUTONOMOUS_USE_LLM", False) if use_llm is None else bool(use_llm)
+        raw_sources = sources if sources is not None else [
+            s.strip() for s in os.environ.get("AUTONOMOUS_SOURCES", "knowledge,repo").split(",")
+            if s.strip()
+        ]
+        self.sources = list(raw_sources or ["knowledge", "repo"])
+        self.interval = max(30, int(interval or os.environ.get("AUTONOMOUS_INTERVAL_SEC", "900") or 900))
+        self.initial_delay = max(0, int(initial_delay if initial_delay is not None
+                                        else os.environ.get("AUTONOMOUS_INITIAL_DELAY_SEC", "60") or 60))
+        self.max_cycles = int(max_cycles if max_cycles is not None
+                              else os.environ.get("AUTONOMOUS_MAX_CYCLES", "0") or 0)
+        self.max_questions = max(1, int(max_questions or
+                                        os.environ.get("AUTONOMOUS_QUESTIONS_PER_CYCLE", "2") or 2))
+        self.confidence_min = float(confidence_min if confidence_min is not None
+                                    else os.environ.get("AUTONOMOUS_CONFIDENCE_MIN", "0.55") or 0.55)
+        self.critique_min = float(critique_min if critique_min is not None
+                                  else os.environ.get("AUTONOMOUS_CRITIQUE_MIN", "60") or 60)
+        self.learn_enabled = _env_bool("AUTONOMOUS_LEARN", True)
+
+        self._lock = threading.RLock()
+        self._stop = threading.Event()
+        self._thread = None
+        self._queue = deque(maxlen=50)
+        self._history = deque(maxlen=50)
+        self._seen = {}
+        self._learning = False
+        self.running = False
+        self.cycles = 0
+        self.last_cycle = None
+
+    # --------------------------------------------------------------- status
+    def status(self):
+        with self._lock:
+            return {
+                "ok": True,
+                "enabled": self.enabled,
+                "running": bool(self.running and self._thread and self._thread.is_alive()),
+                "interval_sec": self.interval,
+                "initial_delay_sec": self.initial_delay,
+                "max_cycles": self.max_cycles,
+                "questions_per_cycle": self.max_questions,
+                "use_llm": self.use_llm,
+                "sources": self.sources,
+                "learn_enabled": self.learn_enabled,
+                "confidence_min": self.confidence_min,
+                "critique_min": self.critique_min,
+                "cycles_completed": self.cycles,
+                "queued_questions": len(self._queue),
+                "history": list(self._history)[-5:],
+                "last_cycle": self.last_cycle,
+                "components": {
+                    "multi_agent": bool(self.multi_agent),
+                    "reasoning": bool(self.reasoning),
+                    "knowledge": bool(self.knowledge),
+                    "safety": bool(self.safety),
+                    "observe": callable(self.observe_fn),
+                    "learn": callable(self.learn_fn),
+                },
+                "version": "autonomous-thinking-1.0",
+            }
+
+    # --------------------------------------------------------------- trigger
+    def queue(self, item):
+        """Manually give Zyphere something to think about later."""
+        if isinstance(item, dict):
+            topic = _clip(item.get("topic") or item.get("title") or item.get("question"), 200)
+            question = _clip(item.get("question") or item.get("text") or topic, 1200)
+            kind = _clip(item.get("kind") or item.get("source") or "manual", 40)
+            priority = float(item.get("priority") or 5)
+        else:
+            topic = _clip(item, 200)
+            question = topic
+            kind, priority = "manual", 5
+        if not topic:
+            return {"ok": False, "error": "missing topic"}
+        entry = {"topic": topic, "question": question, "kind": kind,
+                 "priority": priority, "t": int(time.time())}
+        with self._lock:
+            for old in self._queue:
+                if _topic_key(old.get("topic")) == _topic_key(topic):
+                    old.update(entry)
+                    return {"ok": True, "queued": True, "updated": True}
+            self._queue.append(entry)
+        return {"ok": True, "queued": True, "updated": False}
+
+    # -------------------------------------------------------------- observe
+    def _observe(self):
+        if not callable(self.observe_fn):
+            return {}
+        try:
+            obs = self.observe_fn()
+        except Exception as e:
+            return {"observe_error": _clip(e, 200)}
+        return obs if isinstance(obs, dict) else {"raw": _clip(obs, 2000)}
+
+    # -------------------------------------------------------------- wonder
+    def _candidates(self, obs):
+        out = []
+
+        for g in (obs.get("goals") or [])[:8]:
+            if not isinstance(g, dict) or g.get("done"):
+                continue
+            title = _clip(g.get("title"), 200)
+            if not title:
+                continue
+            steps = [s.get("text") for s in (g.get("steps") or [])
+                     if isinstance(s, dict) and not s.get("done")]
+            q = ("เป้าหมาย '%s' จะบรรลุได้อย่างไร? อุปสรรค/ทางเลือกที่ควรตรวจสอบคืออะไร?" % title)
+            if steps:
+                q += " ขั้นตอนที่ยังไม่เสร็จ: " + ", ".join(_clip(s, 120) for s in steps[:3])
+            out.append({"topic": title, "question": _clip(q, 1200), "kind": "goal", "priority": 8})
+
+        for w in (obs.get("watch") or [])[:8]:
+            if not isinstance(w, dict):
+                continue
+            topic = _clip(w.get("topic"), 200)
+            if not topic:
+                continue
+            note = _clip(w.get("notes"), 160)
+            q = ("มีข้อมูลใหม่หรือการเปลี่ยนแปลงใดเกี่ยวกับ '%s' ที่ควรอัปเดตความรู้?" % topic)
+            if note:
+                q += " บันทึกเดิม: " + note
+            out.append({"topic": topic, "question": _clip(q, 1200), "kind": "watch", "priority": 6})
+
+        for k in (obs.get("knowledge_gaps") or [])[:8]:
+            if not isinstance(k, dict):
+                continue
+            topic = _clip(k.get("topic"), 200)
+            if not topic:
+                continue
+            steps = k.get("next_steps") or []
+            q = ("ควรตรวจสอบหรือเสริมหลักฐานอะไรเพิ่มเติมสำหรับ '%s'?" % topic)
+            if steps:
+                q += " ที่ควรตรวจ: " + ", ".join(_clip(str(s), 120) for s in steps[:3])
+            out.append({"topic": topic, "question": _clip(q, 1200), "kind": "gap", "priority": 9})
+
+        for c in (obs.get("curiosities") or [])[:5]:
+            question = ((c.get("q") or c.get("need") or c.get("question"))
+                        if isinstance(c, dict) else str(c))
+            question = _clip(question, 1200)
+            if question:
+                out.append({"topic": _clip(question, 200), "question": question,
+                            "kind": "curiosity", "priority": 5})
+
+        with self._lock:
+            queued = list(self._queue)
+        out.extend(queued)
+
+        # Dedupe by token signature and penalise recently-thought topics.
+        seen = set()
+        now = time.time()
+        unique = []
+        for c in out:
+            key = _topic_key(c.get("topic") or c.get("question"))
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            last = self._seen.get(key)
+            if last and now - last < 3600:
+                c = dict(c)
+                c["priority"] = float(c.get("priority") or 1) - 6
+            c["topic_key"] = key
+            unique.append(c)
+        unique.sort(key=lambda x: -float(x.get("priority") or 1))
+        return unique
+
+    # -------------------------------------------------------------- helpers
+    @staticmethod
+    def _confidence_value(res):
+        c = res.get("confidence")
+        if isinstance(c, dict):
+            try:
+                return float(c.get("score") or 0)
+            except Exception:
+                return 0.0
+        if isinstance(c, (int, float)):
+            return float(c)
+        v = ((res.get("verification") or {}).get("confidence") or {}).get("score")
+        try:
+            return float(v or 0)
+        except Exception:
+            return 0.0
+
+    def _safe(self, text):
+        low = str(text or "").lower()
+        if any(b in low for b in _BLOCK):
+            return False
+        if self.safety:
+            try:
+                dec = self.safety.evaluate(text, "autonomous_thinking")
+                if isinstance(dec, dict) and str(dec.get("decision") or "").upper() == "BLOCK":
+                    return False
+            except Exception:
+                pass
+        return True
+
+    def _summarise(self, cycles):
+        return {
+            "ok": True,
+            "thoughts": len(cycles),
+            "accepted": sum(1 for x in cycles if x.get("reflection", {}).get("accepted")),
+            "learned": sum(len(x.get("learned") or []) for x in cycles),
+            "topics": [_clip(x.get("topic"), 120) for x in cycles][:5],
+            "t": int(time.time()),
+        }
+
+    # ---------------------------------------------------------------- cycle
+    def cycle(self, focus=None, max_questions=None, use_llm=None, sources=None, learn=None):
+        """Run one self-thinking cycle. Safe to call manually at any time."""
+        started = time.time()
+        obs = self._observe()
+
+        if focus:
+            if isinstance(focus, dict):
+                topic = _clip(focus.get("topic") or focus.get("title") or focus.get("question"), 200)
+                question = _clip(focus.get("question") or focus.get("text") or topic, 1200)
+                kind = _clip(focus.get("kind") or "manual", 40)
+            else:
+                topic = _clip(focus, 200)
+                question, kind = topic, "manual"
+            selected = [{"topic": topic, "question": question, "kind": kind,
+                         "priority": 99, "topic_key": _topic_key(topic)}]
+        else:
+            selected = self._candidates(obs)
+
+        n = max(1, int(max_questions or self.max_questions))
+        selected = selected[:n]
+        thoughts = []
+        learned_all = []
+        use_llm = self.use_llm if use_llm is None else bool(use_llm)
+        sources = list(sources or self.sources)
+        do_learn = self.learn_enabled if learn is None else bool(learn)
+
+        if not selected:
+            result = {"ok": True, "thoughts": [], "learned": [],
+                      "note": "ยังไม่มีเป้าหมาย/หัวข้อที่ต้องคิด — รอการสังเกตหรือเพิ่ม queue"}
+            with self._lock:
+                self.last_cycle = self._summarise([])
+            return result
+
+        if not self.multi_agent:
+            return {"ok": False, "error": "multi-agent unavailable"}
+
+        for c in selected:
+            topic = _clip(c.get("topic"), 200)
+            question = _clip(c.get("question") or topic, 1200)
+            item = {"topic": topic, "question": question, "kind": c.get("kind") or "auto"}
+            if not question or not self._safe(question):
+                item.update({"ok": False, "error": "blocked or empty question"})
+                thoughts.append(item)
+                continue
+
+            context = dict(obs)
+            context["self_trigger"] = {"kind": item["kind"], "t": int(time.time())}
+            res = self.multi_agent.solve(question, context=context, use_llm=use_llm,
+                                         rounds=1, sources=sources)
+            if not res.get("ok"):
+                item.update({"ok": False, "error": res.get("error") or "solve failed"})
+                thoughts.append(item)
+                continue
+
+            answer = _clip(res.get("answer") or (res.get("final") or {}).get("answer"), 2400)
+            critique = {"score": 70, "verdict": "unavailable", "issues": []}
+            if self.reasoning and hasattr(self.reasoning, "critique"):
+                try:
+                    got = self.reasoning.critique(answer, res.get("evidence"), question)
+                    if got and got.get("ok"):
+                        critique = got
+                except Exception:
+                    pass
+
+            conf = self._confidence_value(res)
+            checks = list(((res.get("verification") or {}).get("missing_checks") or [])[:5])
+            accepted = (float(critique.get("score") or 0) >= self.critique_min and
+                        conf >= self.confidence_min)
+            item.update({
+                "ok": True,
+                "answer": answer,
+                "confidence": conf,
+                "critique_score": float(critique.get("score") or 0),
+                "critique": critique,
+                "evidence_count": len(res.get("evidence") or []),
+                "open_questions": checks,
+                "reflection": {
+                    "accepted": accepted,
+                    "reason": ("ผ่านเกณฑ์ความเชื่อมั่น/การวิจารณ์" if accepted else
+                               "ยังไม่ผ่านเกณฑ์ — เก็บเป็นคำถามเปิดไว้รอบหน้า"),
+                    "next_checks": checks,
+                    "must_fix": list((res.get("critique") or {}).get("must_fix") or []),
+                },
+                "trace_steps": len(res.get("trace") or []),
+            })
+
+            if accepted and not checks:
+                item["reflection"]["next_checks"] = ["ติดตามข้อมูลใหม่เพื่อยืนยันซ้ำในรอบถัดไป"]
+
+            if accepted and do_learn and callable(self.learn_fn):
+                entry = {
+                    "topic": _clip("คิดเอง: " + topic, 160),
+                    "summary": answer[:1200],
+                    "points": checks[:5] or [_clip(answer, 240)],
+                    "source": "autonomous-mind",
+                    "tags": ["autonomous", item["kind"]],
+                    "reliability": "B" if conf >= 0.75 else "C",
+                    "confidence": conf,
+                    "question": question,
+                    "critique_score": item["critique_score"],
+                }
+                try:
+                    self._learning = True
+                    saved = self.learn_fn(entry)
+                    item["learned"] = [{"topic": (saved or {}).get("topic") or entry["topic"],
+                                        "id": (saved or {}).get("id") if isinstance(saved, dict) else None}]
+                    learned_all.extend(item["learned"])
+                except Exception as e:
+                    item["learned"] = []
+                    item["learn_error"] = _clip(e, 160)
+                finally:
+                    self._learning = False
+
+            with self._lock:
+                self._seen[c.get("topic_key") or _topic_key(topic)] = time.time()
+                queued_to_remove = c.get("topic_key")
+                if queued_to_remove:
+                    self._queue = deque(
+                        (q for q in self._queue
+                         if _topic_key(q.get("topic")) != queued_to_remove), maxlen=50)
+            thoughts.append(item)
+
+        summary = self._summarise(thoughts)
+        summary.update({
+            "elapsed_ms": int((time.time() - started) * 1000),
+            "observations": list((obs or {}).keys())[:12],
+            "thoughts_detail": thoughts,
+            "learned": learned_all,
+            "use_llm": use_llm,
+            "sources": sources,
+        })
+        with self._lock:
+            self.last_cycle = summary
+            self._history.append({"t": summary["t"], "thoughts": summary["thoughts"],
+                                  "accepted": summary["accepted"], "learned": summary["learned"],
+                                  "topics": summary["topics"]})
+        return summary
+
+    # --------------------------------------------------------------- runner
+    def run(self, max_cycles=None, interval=None, initial_delay=None, stop=None):
+        """Background loop. Use stop Event to break early."""
+        with self._lock:
+            self.running = True
+        limit = self.max_cycles if max_cycles is None else int(max_cycles or 0)
+        interval = max(30, int(interval or self.interval))
+        delay = self.initial_delay if initial_delay is None else max(0, int(initial_delay or 0))
+        if delay and self._stop.wait(delay):
+            with self._lock:
+                self.running = False
+            return {"ok": True, "stopped": True, "cycles_run": 0}
+
+        ran = 0
+        while True:
+            event = stop or self._stop
+            if event.is_set():
+                break
+            if limit > 0 and ran >= limit:
+                break
+            try:
+                self.cycle()
+            except Exception as e:
+                with self._lock:
+                    self.last_cycle = {"ok": False, "error": _clip(e, 200), "t": int(time.time())}
+            ran += 1
+            with self._lock:
+                self.cycles += 1
+            if event.wait(interval):
+                break
+        with self._lock:
+            self.running = False
+        return {"ok": True, "stopped": event.is_set(), "cycles_run": ran}
+
+    def start(self):
+        """Start the self-thinking daemon. Manual cycle() works even if disabled."""
+        if not self.enabled:
+            return {"ok": False, "error": "AUTONOMOUS_THINKING=0 — ระบบถูกปิด"}
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return {"ok": True, "already_running": True, "status": self.status()}
+            self._stop.clear()
+            self._thread = threading.Thread(target=self.run, daemon=True,
+                                            name="zyphere-autonomous-thinking")
+            self._thread.start()
+        return {"ok": True, "started": True, "status": self.status()}
+
+    def stop(self):
+        self._stop.set()
+        with self._lock:
+            thread = self._thread
+        if thread and thread.is_alive():
+            thread.join(timeout=2)
+        return {"ok": True, "stopped": True, "status": self.status()}
