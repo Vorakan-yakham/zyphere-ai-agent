@@ -4233,6 +4233,79 @@ def _rate_ok(self, limit=45, window=60):
         return True
 
 
+_STORY_RE = re.compile(
+    r"(นิทาน|เรื่องเล่า|เล่าให้ฟัง|เล่าเรื่อง|เล่านิทาน|แต่งเรื่อง|story|tell\s+(me\s+)?a\s+story)",
+    re.IGNORECASE,
+)
+
+
+def _story_directive(text, min_words=1200):
+    """Force immersive LONG storytelling instead of a short outline.
+
+    Injected at the very front of the system prompt for /api/ask, and used as
+    the system message for /api/story/tell. No secrets, no external calls here.
+    """
+    if not _STORY_RE.search(str(text or "")):
+        return ""
+    try:
+        n = max(400, min(int(min_words or 1200), 6000))
+    except Exception:
+        n = 1200
+    return (
+        "[MODE: STORYTELLING — BANGKOK/THAI NARRATOR, HARD REQUIREMENT]\n"
+        "ผู้ใช้ขอให้เล่านิทาน/เรื่องเล่า: ห้ามตอบเป็นโครงร่าง ห้ามสรุปสั้น ๆ ห้ามใช้ bullet/tabular "
+        "เว้นแต่ผู้ใช้ขอเป็นข้อ ให้เขียนเป็น prose นิทานยาว ๆ ต่อเนื่องอย่างน้อย %s คำ หรือ "
+        "15–20 ย่อหน้า จนกว่าตอนจบจะสมบูรณ์ ห้ามหยุดกลางเรื่อง ห้ามพูดว่า 'ขอสรุปสั้น ๆ' หรือ 'เล่าแบบย่อ'\n" % format(n, ",")
+        + "โครงบังคับ (ใช้โครงที่ผู้ใช้ให้เป็นกระดูก แล้วเติมเนื้อหนังให้เต็ม — ห้ามเปลี่ยนชื่อตัวละคร/เหตุการณ์หลัก):\n"
+        "1) ฉากเปิด: บรรยายสถานที่ เวลา สภาพอากาศ กลิ่น เสียง แสง ให้ได้อย่างน้อย 4 ประสาทสัมผัส\n"
+        "2) แนะนำตัวละครผ่านการกระทำ ไม่ใช่รายชื่อ: ฟ้า / จิ๋ว / บัว / เมล่า (หรือตามที่ผู้ใช้ระบุ)\n"
+        "3) ความต้องการ + ความกลัวของตัวเอก: เห็ดใหญ่สำคัญอย่างไร อุโมงค์น้ำแข็งยากตรงไหน\n"
+        "4) ความตึงเครียด: ไอเย็น การเสียสมดุล เกือบล้ม อย่างน้อย 3 จังหวะย่อย\n"
+        "5) บทสนทนาต้นฉบับของผู้ใช้ต้องใส่คำต่อคำ และเพิ่มบทสนทนาสั้น ๆ ของตัวละครอื่นเพื่อให้มีชีวิต\n"
+        "6) ทางออกต้องเห็นภาพทีละขั้น: ขนจิ๋วเป็นร่มกันเย็น → เมล่าชวนทำหอพัก → หอพักจากพืชและใบไม้ → ข้ามน้ำแข็งปลอดภัย\n"
+        "7) ตอนถึงต้นบัว: เก็บเห็ดใหญ่ได้ มีเสียง/กลิ่น/แสง และความรู้สึกของฟ้า\n"
+        "8) บทเรียน + บทสรุป: เขียนเป็นย่อหน้าอบอุ่น ไม่ใช่รายการข้อ ห้ามขึ้นต้นด้วย 'นี่คือคำตอบ' ให้เริ่มที่ฉากเลย\n"
+        "กฎเหล็ก: ใช้โทน 'ครับ/ค่ะ' ตามผู้ใช้, สรรพนามชัดเจน, ผลลัพธ์ต้องเป็นตัวนิทานเท่านั้น "
+        "ห้ามอธิบายว่ากำลังจะเล่า, ห้ามแทรกคำเตือน/เชิงอรรถ/ลิงก์, ห้ามตัดสั้นเพื่อประหยัด token"
+    )
+
+
+def _zy_story(prompt, outline=None, min_words=1200):
+    """Dedicated story tool: always runs with the long-story directive."""
+    p = _clip(prompt, 6000)
+    if not p and not outline:
+        return {"ok": False, "error": "missing story prompt"}
+    directive = _story_directive(p or "story", min_words)
+    user_text = p
+    if outline:
+        if isinstance(outline, dict):
+            outline_text = "\n".join(
+                "%s: %s" % (k, _clip(json.dumps(v, ensure_ascii=False), 2000))
+                for k, v in outline.items()
+            )
+        else:
+            outline_text = _clip(outline, 6000)
+        user_text = _clip(p + "\n\nโครงที่ต้องใช้:\n" + outline_text, 8000)
+    messages = [
+        {"role": "system", "content": directive},
+        {"role": "user", "content": user_text},
+    ]
+    try:
+        from brain_ensemble import ensemble
+        res = ensemble(messages)
+    except Exception as e:
+        return {"ok": False, "error": _clip(str(e), 200)}
+    if not isinstance(res, dict) or not res.get("ok"):
+        return res if isinstance(res, dict) else {"ok": False, "error": "ensemble failed"}
+    return {
+        "ok": True,
+        "text": res.get("text", ""),
+        "sources": res.get("sources", []),
+        "min_words": min_words,
+        "mode": "storytelling-long",
+    }
+
+
 class Handler(SimpleHTTPRequestHandler):
     def _send_json(self, code, obj, extra_headers=None):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -6846,8 +6919,17 @@ class Handler(SimpleHTTPRequestHandler):
                       "autonomous_think": (lambda focus=None, max_questions=None, use_llm=None,
                                            sources=None, learn=None:
                                            AUTO_MIND.cycle(focus, max_questions, use_llm, sources, learn)
-                                           if AUTO_MIND else {"ok": False, "error": "unavailable"})}
+                                           if AUTO_MIND else {"ok": False, "error": "unavailable"}),
+                      "story": (lambda story=None, outline=None, min_words=1200:
+                                _zy_story(story, outline, min_words))}
             res = TOOLS.run(str(body.get("tool") or ""), body.get("params") or {}, state) if TOOLS else {"ok": False, "error": "unavailable"}
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/story/tell":
+            res = _zy_story(
+                body.get("story") or body.get("prompt") or body.get("topic") or "",
+                body.get("outline"), body.get("min_words") or 1200,
+            )
             self._send_json(200 if res.get("ok") else 400, res)
             return
         if u.path == "/api/autonomous/cycle":
@@ -7272,6 +7354,11 @@ class Handler(SimpleHTTPRequestHandler):
                     sys_p = (fresh + "\n\n" + sys_p)[:7000]
             except Exception:
                 pass
+            # Story mode: a detected story request gets a HARD long-story
+            # directive at the very front (survives RAG/feedback/live-context).
+            story_mode = _story_directive(last_text)
+            if story_mode:
+                sys_p = (story_mode + "\n\n" + sys_p)[:7000]
             if sys_p:
                 clean.insert(0, {"role": "system", "content": sys_p[:7000]})
             try:
