@@ -49,19 +49,38 @@
 
 ## 4. การตั้งค่า (Environment Variables)
 
-```powershell
-# เลือกได้ ไม่บังคับ — ถ้าไม่ใส่จะใช้ DuckDuckGo/OpenAlex/Crossref แทน
-$env:SERPER_API_KEY = "..."
-$env:GOOGLE_SEARCH_API_KEY = "..."
-$env:GOOGLE_CSE_ID = "..."
+ดูรายชื่อตัวแปรทั้งหมดได้ใน `.env.example` (เป็นแค่ตัวอย่าง — **ไม่มีค่าจริง**)
 
-# ใช้ LLM เป็น "ครูคิด" (มีอยู่แล้วใน brain_ensemble.py)
-$env:GROQ_API_KEY = "..."
-$env:OPENROUTER_API_KEY = "..."
-$env:GEMINI_API_KEY = "..."
+### บน Render (แนะนำ)
+
+เข้า **Service → Environment → Add Environment Variable** แล้วใส่เฉพาะตัวที่ต้องใช้:
+
+```text
+GITHUB_TOKEN=...                         # สำหรับ auto-backup (Contents: Read and write)
+GITHUB_AUTO_BACKUP=1
+GITHUB_BACKUP_REPO=Vorakan-yakham/zyphere-ai-agent
+GITHUB_BACKUP_BRANCH=main
+GITHUB_BACKUP_DIR=data/backup
+
+SERPER_API_KEY=...                       # ไม่บังคับ — ถ้าไม่ใส่ใช้ DuckDuckGo/OpenAlex/Crossref
+GOOGLE_SEARCH_API_KEY=...
+GOOGLE_CSE_ID=...
+
+GROQ_API_KEY=...                         # ไม่บังคับ — LLM "ครูคิด" ของ brain_ensemble.py
+OPENROUTER_API_KEY=...
+GEMINI_API_KEY=...
 ```
 
-> อย่าใส่ค่าเหล่านี้ในโค้ด/ไฟล์ใน repo ให้ตั้งใน PowerShell session หรือ Environment ของ Render เท่านั้น
+ใส่แล้วกด **Save** → **Redeploy**
+
+### ในเครื่อง (PowerShell)
+
+```powershell
+$env:SERPER_API_KEY = "..."
+# หรือถาวร: setx SERPER_API_KEY "..." แล้วปิด/เปิด PowerShell ใหม่
+```
+
+> อย่าใส่ค่าเหล่านี้ในโค้ด/ไฟล์ที่ commit ขึ้น repo — ใช้ Environment เท่านั้น
 
 ## 5. API ที่เพิ่ม
 
