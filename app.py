@@ -224,6 +224,32 @@ try:
     TOOLS = ToolOrchestrator(SAFETY)
 except Exception:
     TOOLS = None
+
+# Zyphere Advanced Intelligence Stack: deep reasoning + unified external
+# knowledge + multi-agent orchestration. All integrations are lazy/late-bound
+# so importing this module never requires network access or API keys.
+try:
+    from advanced_reasoning import AdvancedReasoningEngine
+    ADV_REASON = AdvancedReasoningEngine(REASON)
+except Exception:
+    ADV_REASON = None
+try:
+    from external_knowledge import ExternalKnowledge
+    EXT_KNOWLEDGE = ExternalKnowledge(
+        data_dir=DATA_DIR,
+        base_dir=BASE_DIR,
+        items_fn=lambda: (load_knowledge().get("items") or []),
+        upsert_fn=lambda entry: add_knowledge(entry),
+        web_search_fn=lambda q, n: search_web(q, n),
+        research_fn=lambda q, n: (RESEARCH.search(q, n) if RESEARCH else ([], "unavailable")),
+    )
+except Exception:
+    EXT_KNOWLEDGE = None
+try:
+    from multi_agent import MultiAgentSystem
+    MULTI_AGENT = MultiAgentSystem(reasoning=ADV_REASON, knowledge=EXT_KNOWLEDGE, safety=SAFETY)
+except Exception:
+    MULTI_AGENT = None
 try:
     from intent import IntentRouter
     INTENT = IntentRouter()
@@ -4909,6 +4935,35 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/tools/list":
             self._send_json(200, TOOLS.list() if TOOLS else {"ok": False, "error": "unavailable"})
             return
+        if u.path == "/api/multi-agent/status":
+            self._send_json(200, {
+                "ok": True,
+                "multi_agent": MULTI_AGENT.status() if MULTI_AGENT else {"ok": False, "error": "unavailable"},
+                "external_knowledge": EXT_KNOWLEDGE.status() if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"},
+                "advanced_reasoning": ADV_REASON.status() if ADV_REASON else {"ok": False, "error": "unavailable"},
+            })
+            return
+        if u.path == "/api/external/search":
+            q = urllib.parse.parse_qs(u.query)
+            query = q.get("q", [""])[0]
+            try:
+                n = int(q.get("n", ["5"])[0] or 5)
+            except Exception:
+                n = 5
+            sources = [x for x in (q.get("sources", [""])[0] or "").split(",") if x]
+            res = EXT_KNOWLEDGE.search_all(query, n, sources) if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"}
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/knowledge/external/search":
+            q = urllib.parse.parse_qs(u.query)
+            query = q.get("q", [""])[0]
+            try:
+                limit = int(q.get("limit", ["10"])[0] or 10)
+            except Exception:
+                limit = 10
+            res = EXT_KNOWLEDGE.search_knowledge(query, limit) if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"}
+            self._send_json(200, {"ok": True, **res})
+            return
         if u.path == "/api/safety/stats":
             self._send_json(200, {"ok": True, "stats": SAFETY.stats() if SAFETY else {}})
             return
@@ -6725,9 +6780,63 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/tools/run":
             state = {"search_web": search_web, "fetch_page": fetch_page, "reason": REASON,
-                     "concept": CONCEPT, "eval": EVAL, "research": RESEARCH}
+                     "concept": CONCEPT, "eval": EVAL, "research": RESEARCH,
+                     "external_search": (lambda q, n=5, sources=None:
+                                         EXT_KNOWLEDGE.search_all(q, n, sources)
+                                         if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"}),
+                     "knowledge_search": (lambda q, limit=10:
+                                          EXT_KNOWLEDGE.search_knowledge(q, limit)
+                                          if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"}),
+                     "multi_agent": (lambda problem, context=None, use_llm=True, rounds=1, sources=None:
+                                     MULTI_AGENT.solve(problem, context or {}, use_llm, rounds, sources)
+                                     if MULTI_AGENT else {"ok": False, "error": "unavailable"}),
+                     "advanced_reason": (lambda problem, evidence=None, depth="deep":
+                                         ADV_REASON.solve(problem, evidence, depth)
+                                         if ADV_REASON else {"ok": False, "error": "unavailable"})}
             res = TOOLS.run(str(body.get("tool") or ""), body.get("params") or {}, state) if TOOLS else {"ok": False, "error": "unavailable"}
             self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/multi-agent/solve":
+            res = MULTI_AGENT.solve(
+                str(body.get("problem") or body.get("q") or ""),
+                body.get("context") or {},
+                bool(body.get("use_llm", True)),
+                int(body.get("rounds") or 1),
+                body.get("sources"),
+            ) if MULTI_AGENT else {"ok": False, "error": "unavailable"}
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/advanced-reason/solve":
+            problem = str(body.get("problem") or body.get("q") or "")
+            res = ADV_REASON.solve(problem, body.get("evidence"), str(body.get("depth") or "deep")) \
+                if ADV_REASON else {"ok": False, "error": "unavailable"}
+            if res.get("ok") and not body.get("offline"):
+                prompt = ADV_REASON.think_prompt(problem, body.get("evidence"))
+                try:
+                    from brain_ensemble import ensemble
+                    er = ensemble([{"role": "user", "content": prompt}])
+                    if er.get("ok"):
+                        res["deep_analysis"] = er.get("text")
+                        res["analysis_sources"] = er.get("sources", [])
+                except Exception:
+                    pass
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/external/ingest":
+            res = EXT_KNOWLEDGE.upsert_knowledge(
+                str(body.get("topic") or ""),
+                str(body.get("summary") or ""),
+                body.get("points") or [],
+                str(body.get("source") or ""),
+                body.get("tags") or [],
+                str(body.get("reliability") or "C"),
+            ) if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"}
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/external/index-repo":
+            res = EXT_KNOWLEDGE.ingest_repo(body.get("extensions"), int(body.get("max_files") or 250)) \
+                if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"}
+            self._send_json(200, res)
             return
         if u.path == "/api/safety/check":
             res = SAFETY.evaluate(str(body.get("text") or ""), str(body.get("context") or "")) if SAFETY else {"ok": False, "error": "unavailable"}
