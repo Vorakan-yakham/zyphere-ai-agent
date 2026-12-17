@@ -138,6 +138,19 @@ powershell -ExecutionPolicy Bypass -File .\auto_upload_after_edit.ps1 -Files "ap
 
 > ในการทำงานกับผู้ช่วย: หลังแก้โค้ดทุกครั้งให้รันสคริปต์นี้เป็นขั้นตอนสุดท้ายโดยอัตโนมัติ
 
+## 7.1 คิดเองเป็น (Autonomous Thinking)
+
+`autonomous_thinking.py` ทำให้ระบบตั้งคำถามกับตัวเองจากเป้าหมาย/ความรู้เดิม แล้ววิเคราะห์→วิจารณ์→เรียนรู้กลับเข้า knowledge base แบบไม่ต้องรอ prompt:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/autonomous/cycle" `
+  -ContentType "application/json" -Body '{"learn":true}'
+GET /api/autonomous/status
+POST /api/autonomous/start | /api/autonomous/stop | /api/autonomous/trigger
+```
+
+ดูหลักการเขียน/env ทั้งหมดได้ใน `AUTONOMOUS_THINKING.md`
+
 ## 8. ความปลอดภัย
 
 - ไม่มี API key/token ถูกเขียนลงไฟล์ใน repo
