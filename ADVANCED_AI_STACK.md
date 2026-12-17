@@ -1,0 +1,110 @@
+# Zyphere Advanced AI Stack
+
+ชุดโมดูลที่เพิ่มความสามารถ "คิดหลายชั้น + ค้นข้อมูลภายนอก + ตรวจสอบความถูกต้อง" ให้ Zyphere โดยไม่ต้องฝังความลับในโค้ด
+
+## 1. สถาปัตยกรรม Multi-Agent
+
+`multi_agent.py` — `MultiAgentSystem.solve(problem, context, use_llm, rounds, sources)`
+
+| Agent | หน้าที่ |
+|---|---|
+| Planner | แยกโจทย์เป็น sub-questions + คำค้นหา |
+| Researcher | ดึงหลักฐานจาก web / academic / Wikipedia / knowledge base / repo |
+| Analyst | สร้าง reasoning map + คำตอบเบื้องต้น (ใช้ ensemble LLM ถ้ามี key) |
+| Critic | โต้แย้งคำตอบ: overclaim, ขาดข้อจำกัด, ขัดแย้งกับหลักฐาน |
+| Verifier | เทียบคำกล่าวอ้างกับหลักฐาน ให้คะแนน confidence |
+| Synthesizer | สังเคราะห์คำตอบสุดท้ายพร้อมแหล่งที่มาและสิ่งที่ต้องตรวจเพิ่ม |
+
+ผลลัพธ์มี `trace` ทุกขั้นตอน → ตรวจสอบได้ว่า AI คิดอย่างไร
+
+## 2. External Knowledge Hub
+
+`external_knowledge.py` — `ExternalKnowledge`
+
+แหล่งข้อมูลที่รองรับ:
+
+- **Web:** Serper (`SERPER_API_KEY`) → Google CSE (`GOOGLE_SEARCH_API_KEY` + `GOOGLE_CSE_ID`) → `search_web()` เดิมของแอป → DuckDuckGo Instant Answer (ไม่ต้องใช้ key)
+- **Academic DB:** `ResearchLibrary` ของโปรเจกต์ → OpenAlex + Crossref (keyless)
+- **Wikipedia:** MediaWiki open API
+- **Knowledge Base:** `data/knowledge.json` (ค้น/เพิ่ม/อัปเดตแบบ dedupe ตาม topic)
+- **Repo corpus:** `.md`, `.txt`, `.py`, `.json` ในรีโป (index ในหน่วยความจำ เร็ว)
+
+การค้นหาทำ parallell ด้วย `ThreadPoolExecutor` แล้ว dedupe + rank ตาม reliability (`A` > `B` > `C` > `D`) และความตรงกับคำค้น
+
+## 3. Advanced Reasoning Engine
+
+`advanced_reasoning.py` — `AdvancedReasoningEngine`
+
+ต่อยอด `ReasoningEngine` เดิมด้วย:
+
+- MECE decomposition + ตรวจส่วนทับซ้อน
+- แยก ข้อเท็จจริง / ความเห็น / สมมติฐาน / ทฤษฎี / การคาดการณ์
+- Claim → evidence map พร้อมระดับความเชื่อมั่น
+- Causal chain + ตัวแปรอื่นที่อธิบายผลเดียวกัน
+- Second-order thinking, inversion, counterfactual
+- ตรวจ contradictions + ให้เกรด A/B/C + confidence score
+- `critique()` และ `synthesize()` สำหรับ multi-agent
+
+ทำงานได้แม้ไม่มี key/อินเทอร์เน็ต (โครงสร้างการคิด + ระบุว่ายังไม่มีหลักฐานตามความจริง)
+
+## 4. การตั้งค่า (Environment Variables)
+
+```powershell
+# เลือกได้ ไม่บังคับ — ถ้าไม่ใส่จะใช้ DuckDuckGo/OpenAlex/Crossref แทน
+$env:SERPER_API_KEY = "..."
+$env:GOOGLE_SEARCH_API_KEY = "..."
+$env:GOOGLE_CSE_ID = "..."
+
+# ใช้ LLM เป็น "ครูคิด" (มีอยู่แล้วใน brain_ensemble.py)
+$env:GROQ_API_KEY = "..."
+$env:OPENROUTER_API_KEY = "..."
+$env:GEMINI_API_KEY = "..."
+```
+
+> อย่าใส่ค่าเหล่านี้ในโค้ด/ไฟล์ใน repo ให้ตั้งใน PowerShell session หรือ Environment ของ Render เท่านั้น
+
+## 5. API ที่เพิ่ม
+
+### GET
+
+| Endpoint | รายละเอียด |
+|---|---|
+| `/api/multi-agent/status` | สถานะ agent, knowledge, reasoning, ว่ามี LLM key หรือไม่ |
+| `/api/external/search?q=...&n=5&sources=web,academic,wikipedia,knowledge,repo` | ค้นทุกแหล่งแบบรวม |
+| `/api/knowledge/external/search?q=...&limit=10` | ค้นเฉพาะ knowledge base |
+
+### POST
+
+| Endpoint | Body ตัวอย่าง |
+|---|---|
+| `/api/multi-agent/solve` | `{"problem":"...", "context":{}, "use_llm":false, "rounds":1, "sources":["web","knowledge"]}` |
+| `/api/advanced-reason/solve` | `{"problem":"...", "evidence":[...], "offline":true, "depth":"deep"}` |
+| `/api/external/ingest` | `{"topic":"...","summary":"...","points":[],"source":"...","reliability":"A"}` |
+| `/api/external/index-repo` | `{"max_files":250}` |
+
+### Tool Orchestrator (`POST /api/tools/run`)
+
+เพิ่ม 4 tool:
+
+- `external_search` — `{query, n, sources}`
+- `knowledge_search` — `{query, limit}`
+- `multi_agent` — `{problem, context, use_llm, rounds, sources}`
+- `advanced_reason` — `{problem, evidence, depth}`
+
+## 6. ทดสอบในเครื่อง
+
+```powershell
+$py = "C:\Users\vornl\AppData\Local\Programs\Python\Python312\python.exe"
+cd C:\Users\vornl\zyphere-ai-agent
+& $py -m py_compile advanced_reasoning.py external_knowledge.py multi_agent.py tools.py app.py
+& $py -c "import app; print(bool(app.MULTI_AGENT), bool(app.EXT_KNOWLEDGE), bool(app.ADV_REASON))"
+```
+
+ผลที่ควรเห็น: `COMPILE_OK` และ `True True True`
+
+## 7. ความปลอดภัย
+
+- ไม่มี API key/token ถูกเขียนลงไฟล์ใน repo
+- ค้นหาแบบ open/public APIs เท่านั้น ไม่ bypass paywall
+- ทุกคำตอบแยก "หลักฐานมี" กับ "ยังไม่รู้" และแสดงระดับความเชื่อมั่น
+- ถ้าเจอโจทย์ผิดกฎหมาย/พนัน/ความรุนแรง ระบบปฏิเสธก่อนประมวลผล
