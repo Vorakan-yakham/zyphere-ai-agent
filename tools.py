@@ -18,6 +18,7 @@ TOOLS = {
     "knowledge_search": {"desc": "ค้นคลังความรู้ในเครื่อง/รีโป", "needs": "query"},
     "multi_agent": {"desc": "ให้ multi-agent วิเคราะห์โจทย์ยาก", "needs": "problem"},
     "advanced_reason": {"desc": "reasoning engine ขั้นสูงพร้อมหลักฐาน", "needs": "problem"},
+    "autonomous_think": {"desc": "ให้ Zyphere คิดเอง 1 รอบ (สังเกต→ตั้งคำถาม→วิเคราะห์→วิจารณ์→เรียนรู้)", "needs": "focus"},
 }
 
 
@@ -102,6 +103,13 @@ class ToolOrchestrator:
                     return {"ok": False, "error": "advanced reasoning unavailable"}
                 return {"ok": True, "result": fn(str(p.get("problem") or p.get("query") or ""),
                                                  p.get("evidence"), str(p.get("depth") or "deep"))}
+            if name == "autonomous_think":
+                fn = st.get("autonomous_think")
+                if not fn:
+                    return {"ok": False, "error": "autonomous thinking unavailable"}
+                return {"ok": True, "result": fn(p.get("focus") or p.get("problem"),
+                                                 p.get("max_questions"), p.get("use_llm"),
+                                                 p.get("sources"), p.get("learn"))}
         except Exception as e:
             return {"ok": False, "error": str(e)[:200]}
         return {"ok": False, "error": "unhandled"}
