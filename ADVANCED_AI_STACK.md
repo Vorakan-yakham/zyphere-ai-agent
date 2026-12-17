@@ -121,7 +121,24 @@ cd C:\Users\vornl\zyphere-ai-agent
 
 ผลที่ควรเห็น: `COMPILE_OK` และ `True True True`
 
-## 7. ความปลอดภัย
+## 7. อัปโหลดอัตโนมัติหลังแก้โค้ด
+
+`auto_upload_after_edit.ps1` จะอ่าน `GITHUB_TOKEN` จาก **User environment** (ค่าที่ `setx` ไว้) โดยไม่พิมพ์ค่าออกมา แล้วอัปโหลดไฟล์ที่เปลี่ยนขึ้น repo ทันที
+
+```powershell
+cd C:\Users\vornl\zyphere-ai-agent
+powershell -ExecutionPolicy Bypass -File .\auto_upload_after_edit.ps1
+```
+
+ระบุไฟล์เฉพาะได้ เช่น:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\auto_upload_after_edit.ps1 -Files "app.py","tools.py"
+```
+
+> ในการทำงานกับผู้ช่วย: หลังแก้โค้ดทุกครั้งให้รันสคริปต์นี้เป็นขั้นตอนสุดท้ายโดยอัตโนมัติ
+
+## 8. ความปลอดภัย
 
 - ไม่มี API key/token ถูกเขียนลงไฟล์ใน repo
 - ค้นหาแบบ open/public APIs เท่านั้น ไม่ bypass paywall
