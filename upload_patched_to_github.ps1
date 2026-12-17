@@ -50,6 +50,7 @@ $files = @(
   @{ Local = "C:\Users\vornl\zyphere-ai-agent\.env.example"; RepoPath = ".env.example" },
   @{ Local = "C:\Users\vornl\zyphere-ai-agent\autonomous_thinking.py"; RepoPath = "autonomous_thinking.py" },
   @{ Local = "C:\Users\vornl\zyphere-ai-agent\AUTONOMOUS_THINKING.md"; RepoPath = "AUTONOMOUS_THINKING.md" },
+  @{ Local = "C:\Users\vornl\zyphere-ai-agent\STORY_MODE.md"; RepoPath = "STORY_MODE.md" },
   @{ Local = "C:\Users\vornl\zyphere-ai-agent\auto_upload_after_edit.ps1"; RepoPath = "auto_upload_after_edit.ps1" }
 )
 
