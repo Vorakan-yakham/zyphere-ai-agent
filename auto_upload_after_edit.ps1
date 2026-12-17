@@ -8,6 +8,8 @@ param(
     "multi_agent.py",
     "ADVANCED_AI_STACK.md",
     ".env.example",
+    "autonomous_thinking.py",
+    "AUTONOMOUS_THINKING.md",
     "auto_upload_after_edit.ps1",
     "upload_patched_to_github.ps1"
   ),
