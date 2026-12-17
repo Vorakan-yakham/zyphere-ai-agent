@@ -19,6 +19,7 @@ TOOLS = {
     "multi_agent": {"desc": "ให้ multi-agent วิเคราะห์โจทย์ยาก", "needs": "problem"},
     "advanced_reason": {"desc": "reasoning engine ขั้นสูงพร้อมหลักฐาน", "needs": "problem"},
     "autonomous_think": {"desc": "ให้ Zyphere คิดเอง 1 รอบ (สังเกต→ตั้งคำถาม→วิเคราะห์→วิจารณ์→เรียนรู้)", "needs": "focus"},
+    "story": {"desc": "เล่านิทาน/เรื่องเล่าแบบยาว มีฉาก ตัวละคร ความตึงเครียด บทสนทนา และตอนจบ", "needs": "story"},
 }
 
 
@@ -110,6 +111,12 @@ class ToolOrchestrator:
                 return {"ok": True, "result": fn(p.get("focus") or p.get("problem"),
                                                  p.get("max_questions"), p.get("use_llm"),
                                                  p.get("sources"), p.get("learn"))}
+            if name == "story":
+                fn = st.get("story")
+                if not fn:
+                    return {"ok": False, "error": "story engine unavailable"}
+                return {"ok": True, "result": fn(p.get("story") or p.get("prompt") or p.get("topic") or "",
+                                                 p.get("outline"), p.get("min_words") or 1200)}
         except Exception as e:
             return {"ok": False, "error": str(e)[:200]}
         return {"ok": False, "error": "unhandled"}
