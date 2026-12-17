@@ -4240,34 +4240,84 @@ _STORY_RE = re.compile(
 
 
 def _story_directive(text, min_words=1200):
-    """Force immersive LONG storytelling instead of a short outline.
+    """Force immersive LONG storytelling for ANY story (no fixed plot).
 
-    Injected at the very front of the system prompt for /api/ask, and used as
-    the system message for /api/story/tell. No secrets, no external calls here.
+    The user's outline is the skeleton. We never inject a previous story's
+    characters or events. Injected at the very front of the system prompt for
+    /api/ask and used as the system message for /api/story/tell.
     """
-    if not _STORY_RE.search(str(text or "")):
+    s = str(text or "")
+    if not _STORY_RE.search(s):
         return ""
     try:
         n = max(400, min(int(min_words or 1200), 6000))
     except Exception:
         n = 1200
     return (
-        "[MODE: STORYTELLING — BANGKOK/THAI NARRATOR, HARD REQUIREMENT]\n"
+        "[MODE: STORYTELLING — THAI NARRATOR, HARD REQUIREMENT]\n"
         "ผู้ใช้ขอให้เล่านิทาน/เรื่องเล่า: ห้ามตอบเป็นโครงร่าง ห้ามสรุปสั้น ๆ ห้ามใช้ bullet/tabular "
         "เว้นแต่ผู้ใช้ขอเป็นข้อ ให้เขียนเป็น prose นิทานยาว ๆ ต่อเนื่องอย่างน้อย %s คำ หรือ "
         "15–20 ย่อหน้า จนกว่าตอนจบจะสมบูรณ์ ห้ามหยุดกลางเรื่อง ห้ามพูดว่า 'ขอสรุปสั้น ๆ' หรือ 'เล่าแบบย่อ'\n" % format(n, ",")
-        + "โครงบังคับ (ใช้โครงที่ผู้ใช้ให้เป็นกระดูก แล้วเติมเนื้อหนังให้เต็ม — ห้ามเปลี่ยนชื่อตัวละคร/เหตุการณ์หลัก):\n"
+        + "กฎบังคับสำหรับทุกเรื่อง (ใช้โครงที่ผู้ใช้ให้เป็นกระดูก แล้วเติมเนื้อหนังให้เต็ม — ห้ามเปลี่ยนชื่อตัวละคร/เหตุการณ์หลัก):\n"
         "1) ฉากเปิด: บรรยายสถานที่ เวลา สภาพอากาศ กลิ่น เสียง แสง ให้ได้อย่างน้อย 4 ประสาทสัมผัส\n"
-        "2) แนะนำตัวละครผ่านการกระทำ ไม่ใช่รายชื่อ: ฟ้า / จิ๋ว / บัว / เมล่า (หรือตามที่ผู้ใช้ระบุ)\n"
-        "3) ความต้องการ + ความกลัวของตัวเอก: เห็ดใหญ่สำคัญอย่างไร อุโมงค์น้ำแข็งยากตรงไหน\n"
-        "4) ความตึงเครียด: ไอเย็น การเสียสมดุล เกือบล้ม อย่างน้อย 3 จังหวะย่อย\n"
-        "5) บทสนทนาต้นฉบับของผู้ใช้ต้องใส่คำต่อคำ และเพิ่มบทสนทนาสั้น ๆ ของตัวละครอื่นเพื่อให้มีชีวิต\n"
-        "6) ทางออกต้องเห็นภาพทีละขั้น: ขนจิ๋วเป็นร่มกันเย็น → เมล่าชวนทำหอพัก → หอพักจากพืชและใบไม้ → ข้ามน้ำแข็งปลอดภัย\n"
-        "7) ตอนถึงต้นบัว: เก็บเห็ดใหญ่ได้ มีเสียง/กลิ่น/แสง และความรู้สึกของฟ้า\n"
-        "8) บทเรียน + บทสรุป: เขียนเป็นย่อหน้าอบอุ่น ไม่ใช่รายการข้อ ห้ามขึ้นต้นด้วย 'นี่คือคำตอบ' ให้เริ่มที่ฉากเลย\n"
-        "กฎเหล็ก: ใช้โทน 'ครับ/ค่ะ' ตามผู้ใช้, สรรพนามชัดเจน, ผลลัพธ์ต้องเป็นตัวนิทานเท่านั้น "
-        "ห้ามอธิบายว่ากำลังจะเล่า, ห้ามแทรกคำเตือน/เชิงอรรถ/ลิงก์, ห้ามตัดสั้นเพื่อประหยัด token"
+        "2) แนะนำตัวละครผ่านการกระทำ ไม่ใช่แค่เรียงรายชื่อ และใช้ชื่อที่ผู้ใช้ระบุเท่านั้น\n"
+        "3) ความต้องการ + ความกลัว/อุปสรรคของตัวเอก: อธิบายให้เห็นภาพว่าสำคัญอย่างไร ยากตรงไหน\n"
+        "4) ความตึงเครียด: ต้องมีจังหวะเกือบพลาด/เกือบล้ม/ลังเล อย่างน้อย 3 จังหวะย่อย\n"
+        "5) บทสนทนาที่ผู้ใช้เขียนมาให้ใส่คำต่อคำ ห้ามเปลี่ยน และเพิ่มบทสนทนาสั้น ๆ ของตัวละครอื่นเพื่อให้มีชีวิต\n"
+        "6) ทางออก: เขียนเป็นขั้นตอนที่เห็นภาพชัดเจน ทีละการกระทำ ไม่ใช่สรุปรวม ๆ\n"
+        "7) ตอนจบ: ตัวเอกได้สิ่งที่ตั้งใจ มีเสียง/กลิ่น/แสง/ความรู้สึก และมีบทเรียนเป็นย่อหน้าอบอุ่น ไม่ใช่รายการข้อ\n"
+        "8) ห้ามขึ้นต้นด้วย 'นี่คือคำตอบ' ให้เริ่มที่ฉากเลย ห้ามอธิบายว่ากำลังจะเล่า "
+        "ห้ามแทรกคำเตือน/เชิงอรรถ/ลิงก์/อุปมาทางวิทยาศาสตร์ ห้ามตัดสั้นเพื่อประหยัด token\n"
+        "9) ใช้โทน 'ครับ/ค่ะ' ตามผู้ใช้ สรรพนามชัดเจน ผลลัพธ์ต้องเป็นตัวนิทานเท่านั้น"
     )
+
+
+_STORY_CONTINUE = (
+    "ต่อจากประโยคสุดท้ายที่เล่าไปเลย เล่าต่อจนจบตอน "
+    "ห้ามสรุป ห้ามเริ่มเรื่องใหม่ ห้ามพูดว่า 'ขอสรุปสั้น ๆ' หรือ 'จบแล้ว' "
+    "ให้เขียน prose ต่อเนื่องอีกอย่างน้อย 800 คำ / 6 ย่อหน้า "
+    "เติมฉาก กลิ่น เสียง แสง บทสนทนา และจังหวะลุ้น ก่อนถึงบทเรียนตอนท้ายครับ"
+)
+
+
+def _story_long_enough(text, min_words=1200):
+    """Thai has few spaces, so measure characters + real paragraphs."""
+    t = str(text or "")
+    paras = [p for p in re.split(r"\n\s*\n", t) if p.strip()]
+    return len(t) >= max(1200, min_words * 3) and len(paras) >= 10
+
+
+def _story_boost(messages, res, min_words=1200, max_rounds=2):
+    """If the model stopped early, force continuations until the story is long."""
+    if not isinstance(res, dict) or not res.get("ok"):
+        return res
+    t = str(res.get("text") or "")
+    if _story_long_enough(t, min_words):
+        return res
+    msgs = list(messages)
+    for _ in range(max_rounds):
+        msgs.append({"role": "assistant", "content": _clip(t, 3000)})
+        msgs.append({"role": "user", "content": _STORY_CONTINUE})
+        try:
+            from brain_ensemble import ensemble
+            more = ensemble(msgs)
+        except Exception:
+            break
+        if not isinstance(more, dict) or not more.get("ok"):
+            break
+        add = str(more.get("text") or "").strip()
+        if not add or add in t:
+            break
+        t = t.rstrip() + "\n\n" + add
+        res["text"] = t
+        if len(t) >= min_words * 6:
+            break
+        if _story_long_enough(t, min_words):
+            break
+    if t != str(res.get("text") or ""):
+        res["text"] = t
+    res["story_boosted"] = True
+    return res
 
 
 def _zy_story(prompt, outline=None, min_words=1200):
@@ -4297,12 +4347,14 @@ def _zy_story(prompt, outline=None, min_words=1200):
         return {"ok": False, "error": _clip(str(e), 200)}
     if not isinstance(res, dict) or not res.get("ok"):
         return res if isinstance(res, dict) else {"ok": False, "error": "ensemble failed"}
+    res = _story_boost(messages, res, min_words)
     return {
         "ok": True,
         "text": res.get("text", ""),
         "sources": res.get("sources", []),
         "min_words": min_words,
         "mode": "storytelling-long",
+        "story_boosted": bool(res.get("story_boosted")),
     }
 
 
@@ -7364,6 +7416,10 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 from brain_ensemble import ensemble
                 res = ensemble(clean)
+                # A single model call can still stop early. In story mode we
+                # keep asking it to continue until the tale is actually long.
+                if story_mode:
+                    res = _story_boost(clean, res, 1200)
             except Exception as e:
                 res = {"ok": False, "error": _clip(str(e), 200)}
             if not res.get("ok"):
