@@ -10,6 +10,7 @@ param(
     ".env.example",
     "autonomous_thinking.py",
     "AUTONOMOUS_THINKING.md",
+    "STORY_MODE.md",
     "auto_upload_after_edit.ps1",
     "upload_patched_to_github.ps1"
   ),
