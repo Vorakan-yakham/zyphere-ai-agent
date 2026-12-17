@@ -14,6 +14,10 @@ TOOLS = {
     "reason": {"desc": "ตีโจทย์แตก", "needs": "problem"},
     "concept": {"desc": "ตีความคำ", "needs": "term"},
     "eval": {"desc": "ให้คะแนนคำตอบ", "needs": "answer"},
+    "external_search": {"desc": "ค้นเว็บ+ฐานข้อมูลภายนอก+คลังความรู้ แบบสังเคราะห์", "needs": "query"},
+    "knowledge_search": {"desc": "ค้นคลังความรู้ในเครื่อง/รีโป", "needs": "query"},
+    "multi_agent": {"desc": "ให้ multi-agent วิเคราะห์โจทย์ยาก", "needs": "problem"},
+    "advanced_reason": {"desc": "reasoning engine ขั้นสูงพร้อมหลักฐาน", "needs": "problem"},
 }
 
 
@@ -65,6 +69,39 @@ class ToolOrchestrator:
             if name == "eval":
                 ev = st.get("eval")
                 return {"ok": True, "result": ev.evaluate(str(p.get("question") or ""), str(p.get("answer") or ""), p.get("sources") or [])} if ev else {"ok": False, "error": "unavailable"}
+            if name == "external_search":
+                fn = st.get("external_search")
+                if not fn:
+                    return {"ok": False, "error": "external search unavailable"}
+                try:
+                    n = int(p.get("n") or 5)
+                except Exception:
+                    n = 5
+                return {"ok": True, "result": fn(str(p.get("query") or ""), n, p.get("sources"))}
+            if name == "knowledge_search":
+                fn = st.get("knowledge_search")
+                if not fn:
+                    return {"ok": False, "error": "knowledge search unavailable"}
+                try:
+                    n = int(p.get("limit") or 10)
+                except Exception:
+                    n = 10
+                return {"ok": True, "result": fn(str(p.get("query") or ""), n)}
+            if name == "multi_agent":
+                fn = st.get("multi_agent")
+                if not fn:
+                    return {"ok": False, "error": "multi-agent unavailable"}
+                return {"ok": True, "result": fn(str(p.get("problem") or p.get("query") or ""),
+                                                 p.get("context") or {},
+                                                 bool(p.get("use_llm", True)),
+                                                 int(p.get("rounds") or 1),
+                                                 p.get("sources"))}
+            if name == "advanced_reason":
+                fn = st.get("advanced_reason")
+                if not fn:
+                    return {"ok": False, "error": "advanced reasoning unavailable"}
+                return {"ok": True, "result": fn(str(p.get("problem") or p.get("query") or ""),
+                                                 p.get("evidence"), str(p.get("depth") or "deep"))}
         except Exception as e:
             return {"ok": False, "error": str(e)[:200]}
         return {"ok": False, "error": "unhandled"}
