@@ -402,7 +402,7 @@ except Exception:
     DEMAND = None
 try:
     from github_backup import GitHubBackup
-    GH_BACKUP = GitHubBackup(os.path.join(DATA_DIR, "gh_backup.json"))
+    GH_BACKUP = GitHubBackup(os.path.join(DATA_DIR, "gh_backup.json"), data_dir=DATA_DIR)
 except Exception:
     GH_BACKUP = None
 try:
@@ -768,10 +768,29 @@ def _remote_drain():
             items = list(REMOTE_Q.items())
             REMOTE_Q.clear()
         for name, data in items:
-            remote_push(name, data)
+            try:
+                remote_push(name, data)
+            except Exception:
+                pass
+        # Optional GitHub auto-backup after data changes (debounced in GH_BACKUP).
+        try:
+            if GH_BACKUP and os.environ.get("GITHUB_AUTO_BACKUP", "").strip().lower() in ("1", "true", "yes", "on"):
+                GH_BACKUP.schedule_auto(reason="data-change")
+        except Exception:
+            pass
+
+
+def _github_auto_backup(reason="change"):
+    try:
+        if GH_BACKUP and os.environ.get("GITHUB_AUTO_BACKUP", "").strip().lower() in ("1", "true", "yes", "on"):
+            GH_BACKUP.schedule_auto(reason=reason)
+    except Exception:
+        pass
 
 
 def _remote_schedule(name, data):
+    # Auto-backup to GitHub when enabled (independent of remote KV).
+    _github_auto_backup(reason=name)
     if not remote_enabled():
         return
     with REMOTE_Q_LOCK:
@@ -5644,9 +5663,16 @@ class Handler(SimpleHTTPRequestHandler):
         if not isinstance(body, dict):
             body = {}
         if u.path == "/api/backup/github/run":
+            if not GH_BACKUP:
+                self._send_json(400, {"ok": False, "error": "unavailable"})
+                return
             files = body.get("files") or []
-            res = GH_BACKUP.backup(files) if GH_BACKUP else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
+            if files:
+                res = GH_BACKUP.backup(files)
+            else:
+                # No explicit files: backup core Zyphere data (memory/knowledge/learning/watch).
+                res = GH_BACKUP.backup_core(reason="manual")
+            self._send_json(200 if (res.get("ok") or res.get("partial")) else 400, res)
             return
         if u.path == "/api/ebook/create":
             chapters = body.get("chapters") or [{"title": "หลักการสำคัญ", "body": " study และสรุปจากแหล่งสาธารณะด้วยตนเอง"},
