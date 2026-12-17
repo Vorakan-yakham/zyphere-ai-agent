@@ -17,7 +17,7 @@ OBSERVE → WONDER → PRIORITISE → THINK → CRITIQUE → REFLECT → LEARN �
 | CRITIQUE | ระบบโจมตีคำตอบตัวเอง | `AdvancedReasoningEngine.critique()` |
 | REFLECT | ตัดสินใจว่าคำตอบผ่านเกณฑ์ไหม + สิ่งที่ยังต้องตรวจ | `reflection` ใน `cycle()` |
 | LEARN | ถ้าผ่านเกณฑ์ → เขียนกลับเข้า knowledge base (dedupe ตาม topic) | `learn_fn` → `add_knowledge()` |
-| REPEAT | daemon thread แบบมี interval/veil | `start()` / `run()` / `stop()` |
+| REPEAT | daemon thread แบบมี interval/budget guard | `start()` / `run()` / `stop()` |
 
 ## หลักการเขียนให้ "คิดเองได้" จริง (ไม่ใช่แค่ตอบเก่ง)
 
