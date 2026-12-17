@@ -251,6 +251,52 @@ try:
 except Exception:
     MULTI_AGENT = None
 try:
+    from autonomous_thinking import AutonomousMind
+
+    def _zy_autonomous_observe():
+        """What Zyphere notices about itself: goals, watchlist, gaps, curiosities."""
+        obs = {}
+        try:
+            obs["goals"] = [g for g in goals_public() if not g.get("done")][:8]
+        except Exception:
+            obs["goals"] = []
+        try:
+            obs["watch"] = (load_watch().get("topics") or [])[:8]
+        except Exception:
+            obs["watch"] = []
+        try:
+            items = load_knowledge().get("items") or []
+            gaps = []
+            for it in items[-20:]:
+                if not isinstance(it, dict):
+                    continue
+                topic = it.get("topic")
+                steps = it.get("next_steps") or it.get("points") or []
+                low = float(it.get("confidence") or 1) < 0.6
+                if topic and (steps or low):
+                    gaps.append({"topic": topic, "next_steps": steps[:4] if steps else []})
+            obs["knowledge_gaps"] = gaps[:8]
+        except Exception:
+            obs["knowledge_gaps"] = []
+        try:
+            obs["curiosities"] = [c for c in (DEV_BRAIN.curiosities or [])
+                                  if str(c.get("status") or "open") == "open"][:5] if DEV_BRAIN else []
+        except Exception:
+            obs["curiosities"] = []
+        try:
+            obs["feedback"] = FEEDBACK.guidance() if FEEDBACK else {}
+        except Exception:
+            obs["feedback"] = {}
+        return obs
+
+    AUTO_MIND = AutonomousMind(
+        multi_agent=MULTI_AGENT, reasoning=ADV_REASON, knowledge=EXT_KNOWLEDGE,
+        safety=SAFETY, observe_fn=_zy_autonomous_observe,
+        learn_fn=lambda entry: add_knowledge(entry),
+    )
+except Exception:
+    AUTO_MIND = None
+try:
     from intent import IntentRouter
     INTENT = IntentRouter()
 except Exception:
@@ -4941,7 +4987,11 @@ class Handler(SimpleHTTPRequestHandler):
                 "multi_agent": MULTI_AGENT.status() if MULTI_AGENT else {"ok": False, "error": "unavailable"},
                 "external_knowledge": EXT_KNOWLEDGE.status() if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"},
                 "advanced_reasoning": ADV_REASON.status() if ADV_REASON else {"ok": False, "error": "unavailable"},
+                "autonomous_thinking": AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"},
             })
+            return
+        if u.path == "/api/autonomous/status":
+            self._send_json(200, AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"})
             return
         if u.path == "/api/external/search":
             q = urllib.parse.parse_qs(u.query)
@@ -6792,8 +6842,35 @@ class Handler(SimpleHTTPRequestHandler):
                                      if MULTI_AGENT else {"ok": False, "error": "unavailable"}),
                      "advanced_reason": (lambda problem, evidence=None, depth="deep":
                                          ADV_REASON.solve(problem, evidence, depth)
-                                         if ADV_REASON else {"ok": False, "error": "unavailable"})}
+                                         if ADV_REASON else {"ok": False, "error": "unavailable"}),
+                      "autonomous_think": (lambda focus=None, max_questions=None, use_llm=None,
+                                           sources=None, learn=None:
+                                           AUTO_MIND.cycle(focus, max_questions, use_llm, sources, learn)
+                                           if AUTO_MIND else {"ok": False, "error": "unavailable"})}
             res = TOOLS.run(str(body.get("tool") or ""), body.get("params") or {}, state) if TOOLS else {"ok": False, "error": "unavailable"}
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/autonomous/cycle":
+            try:
+                mq = int(body.get("max_questions") or 0) or None
+            except Exception:
+                mq = None
+            res = AUTO_MIND.cycle(
+                body.get("focus") or body.get("problem"), mq,
+                body.get("use_llm"), body.get("sources"), body.get("learn"),
+            ) if AUTO_MIND else {"ok": False, "error": "unavailable"}
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/autonomous/start":
+            res = AUTO_MIND.start() if AUTO_MIND else {"ok": False, "error": "unavailable"}
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/autonomous/stop":
+            res = AUTO_MIND.stop() if AUTO_MIND else {"ok": False, "error": "unavailable"}
+            self._send_json(200, res)
+            return
+        if u.path == "/api/autonomous/trigger":
+            res = AUTO_MIND.queue(body) if AUTO_MIND else {"ok": False, "error": "unavailable"}
             self._send_json(200 if res.get("ok") else 400, res)
             return
         if u.path == "/api/multi-agent/solve":
@@ -7533,6 +7610,13 @@ if __name__ == "__main__":
     threading.Thread(target=self_improve_scheduler, daemon=True).start()
     threading.Thread(target=jarvis_loop, daemon=True).start()
     threading.Thread(target=autonomy_dispatch_loop, daemon=True).start()
+    # Self-thinking pulse: observe -> wonder -> reason -> critique -> learn.
+    try:
+        if AUTO_MIND:
+            started_am = AUTO_MIND.start()
+            print("Autonomous thinking:", "on" if started_am.get("ok") else str(started_am.get("error"))[:80])
+    except Exception as e:
+        print("Autonomous thinking failed to start:", str(e)[:120])
     # First improvement round immediately on every process start.
     try:
         if SI:
