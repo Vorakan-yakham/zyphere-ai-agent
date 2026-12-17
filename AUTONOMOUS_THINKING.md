@@ -56,7 +56,7 @@ mind.start()   # daemon thread, หยุดด้วย mind.stop()
 
 ```text
 AUTONOMOUS_THINKING=1              # 0 = ปิด self-start (cycle() แบบ manual ยังใช้ได้)
-AUTONOMOUS_INITIAL_DELAY_SEC=60    # รอก่อนคิดรอบแรก (กัน startup ช้า)
+AUTONOMOUS_INITIAL_DELAY_SEC=0     # เริ่มคิดทันทีที่ boot (default)
 AUTONOMOUS_INTERVAL_SEC=900        # ความถี่ (lowest 30s)
 AUTONOMOUS_MAX_CYCLES=0            # 0 = ไม่จำกัดรอบ
 AUTONOMOUS_QUESTIONS_PER_CYCLE=2
