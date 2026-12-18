@@ -27,7 +27,7 @@
 | all 46 sample files exist | PASS | samples/s_*.html count |
 | prices come from measured content (<=50) | PASS | price set [20, 25, 30, 35, 40, 45, 50] |
 | live /api/store/me gate | FAIL | 503  |
-| live /api/store/my-orders 401 | FAIL | 429 |
+| live /api/store/my-orders 401 | FAIL | 503 |
 | live /api/auth/logout reachable | FAIL | 429 |
 | live UI ships instant logout | PASS | HTTP 200 |
 

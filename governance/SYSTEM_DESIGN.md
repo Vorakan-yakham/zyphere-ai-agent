@@ -38,6 +38,6 @@
 | payment_gate | self declaration NEVER releases file | PASS | declare |
 | brain | durable store configured | PASS | remote KV |
 | automation | QA + IT review gate wired | PASS | autonomy.yml |
-| auth | live: anonymous orders blocked | FAIL | HTTP 503 |
+| auth | live: anonymous orders blocked | FAIL | HTTP 429 |
 
 แผนที่เขียนไว้ต้องถูกตรวจกับของจริง — ถ้า Fail ห้ามปล่อย เข้า relearn
