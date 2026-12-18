@@ -266,6 +266,7 @@ try:
             obs["watch"] = []
         try:
             items = load_knowledge().get("items") or []
+            obs["knowledge_items"] = [it for it in items[-30:] if isinstance(it, dict)]
             gaps = []
             for it in items[-20:]:
                 if not isinstance(it, dict):
@@ -278,6 +279,7 @@ try:
             obs["knowledge_gaps"] = gaps[:8]
         except Exception:
             obs["knowledge_gaps"] = []
+            obs.setdefault("knowledge_items", [])
         try:
             obs["curiosities"] = [c for c in (DEV_BRAIN.curiosities or [])
                                   if str(c.get("status") or "open") == "open"][:5] if DEV_BRAIN else []
@@ -287,6 +289,26 @@ try:
             obs["feedback"] = FEEDBACK.guidance() if FEEDBACK else {}
         except Exception:
             obs["feedback"] = {}
+        # self-learning source: learn from real user questions seen by the system
+        try:
+            recent = []
+            seenq = set()
+            if INTENT and hasattr(INTENT, "state"):
+                for sid, st in list((INTENT.state or {}).items())[-10:]:
+                    if not isinstance(st, dict):
+                        continue
+                    for turn in list(st.get("turns") or [])[-8:]:
+                        if not isinstance(turn, dict) or turn.get("role") != "user":
+                            continue
+                        q = _clip(turn.get("text") or "", 240)
+                        k = _topic_key(q)
+                        if not q or len(q) < 8 or k in seenq:
+                            continue
+                        seenq.add(k)
+                        recent.append({"topic": q[:120], "question": q, "source": "chat"})
+            obs["recent_questions"] = recent[-8:]
+        except Exception:
+            obs["recent_questions"] = []
         return obs
 
     AUTO_MIND = AutonomousMind(
@@ -296,6 +318,11 @@ try:
     )
 except Exception:
     AUTO_MIND = None
+try:
+    from one_shot_task import OneShotTaskRunner
+    ONE_SHOT = OneShotTaskRunner()
+except Exception:
+    ONE_SHOT = None
 try:
     from intent import IntentRouter
     INTENT = IntentRouter()
@@ -5113,6 +5140,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "external_knowledge": EXT_KNOWLEDGE.status() if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"},
                 "advanced_reasoning": ADV_REASON.status() if ADV_REASON else {"ok": False, "error": "unavailable"},
                 "autonomous_thinking": AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"},
+                "one_shot_task": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
             })
             return
         if u.path == "/api/autonomous/status":
@@ -6973,7 +7001,11 @@ class Handler(SimpleHTTPRequestHandler):
                                            AUTO_MIND.cycle(focus, max_questions, use_llm, sources, learn)
                                            if AUTO_MIND else {"ok": False, "error": "unavailable"}),
                       "story": (lambda story=None, outline=None, min_words=1200:
-                                _zy_story(story, outline, min_words))}
+                                _zy_story(story, outline, min_words)),
+                      "task_run": (lambda task=None, pages=10, min_chars_per_page=1200,
+                                   outline=None, style=None:
+                                   ONE_SHOT.run(task, pages, min_chars_per_page, outline, style)
+                                   if ONE_SHOT else {"ok": False, "error": "unavailable"})}
             res = TOOLS.run(str(body.get("tool") or ""), body.get("params") or {}, state) if TOOLS else {"ok": False, "error": "unavailable"}
             self._send_json(200 if res.get("ok") else 400, res)
             return
@@ -6983,6 +7015,22 @@ class Handler(SimpleHTTPRequestHandler):
                 body.get("outline"), body.get("min_words") or 1200,
             )
             self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/task/status":
+            self._send_json(200, ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/task/run":
+            if not ONE_SHOT:
+                self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                return
+            res = ONE_SHOT.run(
+                body.get("task") or body.get("goal") or body.get("prompt") or "",
+                body.get("pages") or 10,
+                body.get("min_chars_per_page") or 1200,
+                body.get("outline"),
+                body.get("style"),
+            )
+            self._send_json(200 if res.get("ok") else (503 if "no AI keys" in str(res.get("error")) else 400), res)
             return
         if u.path == "/api/autonomous/cycle":
             try:
@@ -7452,6 +7500,14 @@ class Handler(SimpleHTTPRequestHandler):
                         remote_push("audit", AUDIT.snapshot())
                 except Exception:
                     pass
+            # Feed real chat into autonomous self-learning queue (no secrets stored).
+            try:
+                if AUTO_MIND and last_text and not str(last_text).strip().startswith("/"):
+                    q = _clip(last_text, 240)
+                    if len(q) >= 8:
+                        AUTO_MIND.queue({"topic": q[:120], "question": q, "kind": "chat_learning", "priority": 6})
+            except Exception:
+                pass
             self._send_json(200, {"ok": True, "text": answer_text, "offline": False,
                                   "sources": res.get("sources", []),
                                   "synthesized": res.get("synthesized", False),
