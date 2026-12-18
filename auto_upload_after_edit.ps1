@@ -14,6 +14,7 @@ param(
     "one_shot_task.py",
     "eval_harness.py",
     "ONE_SHOT_TASK.md",
+    "LONGFORM_WRITING.md",
     "EVAL_HARNESS.md",
     "auto_upload_after_edit.ps1",
     "upload_patched_to_github.ps1"
