@@ -5310,6 +5310,14 @@ class Handler(SimpleHTTPRequestHandler):
                 "advanced_reasoning": ADV_REASON.status() if ADV_REASON else {"ok": False, "error": "unavailable"},
                 "autonomous_thinking": AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"},
                 "one_shot_task": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
+                "longform_writing": {
+                    "ok": True,
+                    "enabled": True,
+                    "ask_directive": True,
+                    "do_actions": ["write", "article", "book", "longform", "manual", "guide"],
+                    "book_min_chars_per_page": 1800,
+                    "boost_rounds": 4,
+                },
                 "eval": EVAL_HARNESS.status() if EVAL_HARNESS else {"ok": False, "error": "unavailable"},
             })
             return
