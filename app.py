@@ -892,6 +892,44 @@ def full_book_html(title):
     return BT.typeset(md, sample=False) if len(md) > 1200 else None
 
 
+def _book_source_document(params, want_result=False):
+    """Resolve a manuscript from body/query, a one-shot job, or a saved path."""
+    doc = str(params.get("document") or params.get("text") or params.get("markdown") or "")
+    title = str(params.get("title") or "").strip()
+    jid = str(params.get("job_id") or params.get("id") or "").strip()
+    if jid and ONE_SHOT:
+        try:
+            res = ONE_SHOT.job_result(jid) or {}
+            if res.get("ok"):
+                doc = doc or str(res.get("document") or "")
+                title = title or str(res.get("task") or "")
+        except Exception:
+            pass
+    path = str(params.get("path") or "").strip()
+    if path and not doc:
+        try:
+            base = os.path.abspath(os.path.join(os.getcwd(), "data", "one_shot"))
+            fp = os.path.abspath(path if os.path.isabs(path) else os.path.join(os.getcwd(), path))
+            if os.path.commonpath([base, fp]) == base and os.path.isfile(fp):
+                doc = open(fp, "r", encoding="utf-8").read()
+        except Exception:
+            pass
+    return doc, title
+
+
+def _book_typeset_html(params):
+    doc, title = _book_source_document(params)
+    if not doc.strip():
+        return None, "missing document/job_id/path"
+    try:
+        import book_typesetter as BT
+        html = BT.typeset_document(doc, title or None, with_audio=True)
+        return {"ok": True, "html": html, "title": title or "เอกสาร Zyphere",
+                "chars": len(doc), "read_aloud": True}, None
+    except Exception as e:
+        return None, _clip(str(e), 300)
+
+
 def _remote_drain():
     while True:
         time.sleep(1.2)
@@ -4645,6 +4683,30 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/ebook/catalog":
             self._send_json(200, {"ok": True, "books": EBOOK.catalog() if EBOOK else []})
             return
+        if u.path == "/api/tts/status":
+            self._send_json(200, {
+                "ok": True,
+                "server_engine": "edge-tts" if edge_tts else "browser-only",
+                "browser_fallback": True,
+                "thai_voices": VOICE_OPTIONS.get("th", []),
+                "note": "ถ้า edge-tts ไม่พร้อม ให้เลือก 'เสียงในเครื่อง' หรือกด 'อ่านออกเสียง' ในหนังสือ",
+            })
+            return
+        if u.path == "/api/book/preview":
+            q = urllib.parse.parse_qs(u.query)
+            params = {k: (v[0] if v else "") for k, v in q.items()}
+            res, err = _book_typeset_html(params)
+            if not res:
+                self.send_error(400, "typeset failed", err or "unknown")
+                return
+            data = res["html"].encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Access-Control-Allow-Origin", _allowed_origin(self) or "null")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if u.path == "/api/demand/latest":
             self._send_json(200, {"ok": True, "reports": DEMAND.latest() if DEMAND else []})
             return
@@ -5317,6 +5379,13 @@ class Handler(SimpleHTTPRequestHandler):
                     "do_actions": ["write", "article", "book", "longform", "manual", "guide"],
                     "book_min_chars_per_page": 1800,
                     "boost_rounds": 4,
+                },
+                "book_reader": {
+                    "ok": True,
+                    "typeset_endpoint": True,
+                    "preview_endpoint": True,
+                    "read_aloud": True,
+                    "server_engine": "edge-tts" if edge_tts else "browser-only",
                 },
                 "eval": EVAL_HARNESS.status() if EVAL_HARNESS else {"ok": False, "error": "unavailable"},
             })
@@ -6122,6 +6191,13 @@ class Handler(SimpleHTTPRequestHandler):
                 # No explicit files: backup core Zyphere data (memory/knowledge/learning/watch).
                 res = GH_BACKUP.backup_core(reason="manual")
             self._send_json(200 if (res.get("ok") or res.get("partial")) else 400, res)
+            return
+        if u.path == "/api/book/typeset":
+            res, err = _book_typeset_html(body)
+            if not res:
+                self._send_json(400, {"ok": False, "error": err or "typeset failed"})
+                return
+            self._send_json(200, res)
             return
         if u.path == "/api/ebook/create":
             chapters = body.get("chapters") or [{"title": "หลักการสำคัญ", "body": " study และสรุปจากแหล่งสาธารณะด้วยตนเอง"},
