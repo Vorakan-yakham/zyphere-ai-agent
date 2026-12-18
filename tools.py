@@ -20,6 +20,7 @@ TOOLS = {
     "advanced_reason": {"desc": "reasoning engine ขั้นสูงพร้อมหลักฐาน", "needs": "problem"},
     "autonomous_think": {"desc": "ให้ Zyphere คิดเอง 1 รอบ (สังเกต→ตั้งคำถาม→วิเคราะห์→วิจารณ์→เรียนรู้)", "needs": "focus"},
     "story": {"desc": "เล่านิทาน/เรื่องเล่าแบบยาว มีฉาก ตัวละคร ความตึงเครียด บทสนทนา และตอนจบ", "needs": "story"},
+    "task_run": {"desc": "สั่งครั้งเดียว ทำงานยาวให้จบตั้งแต่หน้าแรกถึงหน้าสุดท้าย (plan→write→verify→save)", "needs": "task"},
 }
 
 
@@ -117,6 +118,14 @@ class ToolOrchestrator:
                     return {"ok": False, "error": "story engine unavailable"}
                 return {"ok": True, "result": fn(p.get("story") or p.get("prompt") or p.get("topic") or "",
                                                  p.get("outline"), p.get("min_words") or 1200)}
+            if name == "task_run":
+                fn = st.get("task_run")
+                if not fn:
+                    return {"ok": False, "error": "one-shot runner unavailable"}
+                return {"ok": True, "result": fn(p.get("task") or p.get("goal") or p.get("prompt") or "",
+                                                 p.get("pages") or 10,
+                                                 p.get("min_chars_per_page") or 1200,
+                                                 p.get("outline"), p.get("style"))}
         except Exception as e:
             return {"ok": False, "error": str(e)[:200]}
         return {"ok": False, "error": "unhandled"}
