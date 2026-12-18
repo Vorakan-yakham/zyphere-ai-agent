@@ -202,16 +202,16 @@ class OneShotTaskRunner:
         text, rounds = self._boost(messages, text, min_chars)
         return text, rounds, ""
 
-    def _save(self, task, pages, document):
+    def _save(self, task, pages, document, path=None):
         base = os.path.join(os.getcwd(), "data", "one_shot")
         try:
             os.makedirs(base, exist_ok=True)
-            path = os.path.join(base, "%s_%d.md" % (_slug(task), int(time.time())))
+            path = path or os.path.join(base, "%s_%d.md" % (_slug(task), int(time.time())))
             head = "# %s\n\nเขียนโดย Zyphere One-Shot Runner — %d หน้า\n\n---\n\n" % (
                 _clip(task, 200), len(pages)
             )
             body = "\n\n".join(
-                "## หน้า %d — %s\n\n%s" % (i, p["title"], p["text"])
+                "## หน้า %d — %s\n\n%s" % (p.get("page", i), p.get("title", ""), p.get("text", ""))
                 for i, p in enumerate(pages, 1)
             )
             with open(path, "w", encoding="utf-8") as f:
@@ -258,13 +258,49 @@ class OneShotTaskRunner:
             return {"ok": False, "error": "invalid pages/min_chars_per_page"}
 
         started = time.time()
-        if job_id:
-            self._update_job(job_id, status="planning", progress=0.02, pages_done=0, pages_total=pages,
-                             task=_clip(task,400), min_chars_per_page=min_chars)
-        titles = self._plan(task, pages, outline)
+        # resume support: if job already has partial pages, continue
+        resume_from = 0
         written = []
         errors = []
+        titles = None
+        saved_path = None
+        if job_id:
+            with self.lock:
+                j = dict(self.jobs.get(job_id) or {})
+            titles = j.get("titles") or None
+            written = list(j.get("pages_data") or [])
+            errors = list(j.get("errors") or [])
+            saved_path = j.get("saved_path")
+            # prefer stored params when resuming
+            if j.get("pages_requested"):
+                try:
+                    pages = max(1, min(int(j.get("pages_requested") or pages), _MAX_PAGES))
+                except Exception:
+                    pass
+            if j.get("min_chars_per_page"):
+                try:
+                    min_chars = max(300, min(int(j.get("min_chars_per_page") or min_chars), 10000))
+                except Exception:
+                    pass
+            if not outline and j.get("outline"):
+                outline = j.get("outline")
+            if not style and j.get("style"):
+                style = j.get("style")
+            resume_from = len([p for p in written if isinstance(p, dict)])
+            if not saved_path:
+                base = os.path.join(os.getcwd(), "data", "one_shot")
+                os.makedirs(base, exist_ok=True)
+                saved_path = os.path.join(base, "%s_%s.md" % (_slug(task), str(job_id)[:12]))
+            self._update_job(job_id, status="planning", progress=round(0.02 + (0.8 * resume_from / max(1, pages)), 3),
+                             pages_done=resume_from, pages_total=pages,
+                             task=_clip(task,400), min_chars_per_page=min_chars, saved_path=saved_path)
+        if not titles:
+            titles = self._plan(task, pages, outline)
+        if job_id:
+            self._update_job(job_id, titles=list(titles), pages_total=len(titles), saved_path=saved_path)
         for i, title in enumerate(titles, 1):
+            if i <= resume_from:
+                continue
             # cooperative cancel
             if job_id:
                 with self.lock:
@@ -288,8 +324,16 @@ class OneShotTaskRunner:
             }
             written.append(row)
             if job_id:
+                # incremental save for resume
+                try:
+                    doc = "\n\n".join("## หน้า %d — %s\n\n%s" % (p["page"], p["title"], p["text"]) for p in written)
+                    saved_path = self._save(task, written, doc, path=saved_path)
+                except Exception:
+                    pass
                 self._update_job(job_id, pages_done=i, last_page_ok=bool(text.strip()),
-                                 progress=round(0.05 + (0.8 * i / max(1, pages)), 3))
+                                 progress=round(0.05 + (0.8 * i / max(1, pages)), 3),
+                                 pages_data=written, titles=list(titles), errors=errors,
+                                 saved_path=saved_path)
 
         # Repair pass: one extra continuation for any page that is too short.
         repaired = []
@@ -324,7 +368,7 @@ class OneShotTaskRunner:
             "## หน้า %d — %s\n\n%s" % (p["page"], p["title"], p["text"])
             for p in written
         )
-        saved = self._save(task, written, document)
+        saved = self._save(task, written, document, path=saved_path)
         result = {
             "ok": complete,
             "complete": complete,
@@ -379,6 +423,9 @@ class OneShotTaskRunner:
             "progress": 0.0,
             "task": _clip(task, 400),
             "pages_requested": max(1, min(int(pages or 10), _MAX_PAGES)),
+            "min_chars_per_page": max(300, min(int(min_chars_per_page or _DEFAULT_MIN_CHARS), 10000)),
+            "outline": _clip(outline, 4000) if outline else None,
+            "style": _clip(style, 1000) if style else None,
             "pages_done": 0,
             "pages_ok": 0,
             "complete": False,
@@ -399,25 +446,27 @@ class OneShotTaskRunner:
         t.start()
         return dict(job)
 
+    def _public_job(self, job):
+        j = dict(job or {})
+        r = j.get("result")
+        if isinstance(r, dict):
+            j["result"] = {k: v for k, v in r.items() if k != "document"}
+        # don't dump full page texts in status listing
+        if "pages_data" in j:
+            pd = j.get("pages_data") or []
+            j["pages_data"] = [{"page": p.get("page"), "title": p.get("title"), "chars": p.get("chars"), "ok": p.get("ok"), "boosted": p.get("boosted")} for p in pd if isinstance(p, dict)]
+        return j
+
     def job_status(self, job_id=None):
         with self.lock:
             if job_id:
                 job = self.jobs.get(str(job_id))
                 if not job:
                     return {"ok": False, "error": "job not found"}
-                # avoid returning huge document in status; provide summary
-                j = dict(job)
-                r = j.get("result")
-                if isinstance(r, dict):
-                    j["result"] = {k: v for k, v in r.items() if k != "document"}
-                return {"ok": True, "job": j}
+                return {"ok": True, "job": self._public_job(job)}
             jobs = []
             for j in list(self.jobs.values())[-20:]:
-                jj = dict(j)
-                r = jj.get("result")
-                if isinstance(r, dict):
-                    jj["result"] = {k: v for k, v in r.items() if k != "document"}
-                jobs.append(jj)
+                jobs.append(self._public_job(j))
             return {"ok": True, "jobs": list(reversed(jobs)), "count": len(self.jobs)}
 
     def job_result(self, job_id):
@@ -430,10 +479,42 @@ class OneShotTaskRunner:
                 return {"ok": False, "error": "job not finished", "job": {k: v for k, v in job.items() if k != "result"}}
             return dict(r)
 
+    def resume(self, job_id):
+        with self.lock:
+            job = self.jobs.get(str(job_id))
+            if not job:
+                return {"ok": False, "error": "job not found"}
+            if job.get("status") in ("queued", "planning", "writing", "repairing"):
+                return {"ok": True, "job_id": str(job_id), "status": job.get("status"), "already_running": True}
+            if job.get("status") in ("done", "done_with_issues"):
+                return {"ok": True, "job_id": str(job_id), "status": job.get("status"), "already_done": True}
+            # paused/cancelled/error can be resumed
+            job["cancel_requested"] = False
+            job["status"] = "queued"
+            job["updated_at"] = int(time.time())
+            task = job.get("task") or ""
+            pages = int(job.get("pages_requested") or 10)
+            min_chars = int(job.get("min_chars_per_page") or _DEFAULT_MIN_CHARS)
+            outline = job.get("outline")
+            style = job.get("style")
+            jid = str(job_id)
+        self._save_state()
+
+        def _worker():
+            try:
+                self.run(task, pages, min_chars, outline, style, job_id=jid)
+            except Exception as e:
+                self._update_job(jid, status="error", error=_clip(e, 300), progress=1.0)
+
+        t = threading.Thread(target=_worker, daemon=True, name="one-shot-resume-%s" % jid)
+        t.start()
+        return {"ok": True, "job_id": jid, "status": "queued", "resumed": True}
+
     def status(self):
         with self.lock:
-            running = [j for j in self.jobs.values() if j.get("status") in ("queued", "planning", "writing", "repairing")]
-            base = {"ok": True, "ready": _llm_ready(), "running_jobs": len(running), "jobs": len(self.jobs)}
+            running = [j for j in self.jobs.values() if j.get("status") in ("queued", "planning", "writing", "repairing", "cancelling")]
+            paused = [j for j in self.jobs.values() if j.get("status") == "paused"]
+            base = {"ok": True, "ready": _llm_ready(), "running_jobs": len(running), "paused_jobs": len(paused), "jobs": len(self.jobs)}
             if not self.last:
                 return {**base, "complete": None, "pages_done": 0, "pages_ok": 0, "total_chars": 0}
             return {
