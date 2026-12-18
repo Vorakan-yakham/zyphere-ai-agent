@@ -903,7 +903,7 @@ new MutationObserver(ms=>{for(const m of ms)scrubNode(m.target.parentNode||m.tar
 function resolveLang(t){const s=$('lang').value;if(s!=='auto')return s;if(/[\u0E00-\u0E7F]/.test(t||''))return 'th';if(/[A-Za-z]/.test(t||''))return 'en';return lastLang||'th'}
 const RENDER_URL='https://zyphere-ai-agent.onrender.com';
 const localBase=()=>(getK('zy_ttsurl')||backendBase||(/^(localhost|127\.)/.test(location.hostname)?location.origin:RENDER_URL)).replace(/\/$/,'');
-async function detectBackend(){try{if(getK('zy_ttsurl'))return;const r=await fetch(location.origin+'/api/health',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.name==='zyphere')backendBase=location.origin}}catch(e){} if(!backendBase&&!/^(localhost|127\.)/.test(location.hostname))backendBase=RENDER_URL}
+async function detectBackend(){try{if(getK('zy_ttsurl'))return;const r=await fetch(location.origin+'/api/health',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.name==='zyphere')backendBase=location.origin}}catch(e){} if(!backendBase&&!/^(localhost|127\.)/.test(location.hostname))backendBase=RENDER_URL;try{const st=await api('/api/tts/status');if(st&&st.server_engine==='browser-only'&&getK('zy_ttse_lock')!=='1'){setK('zy_ttse','b');if($('ttse'))$('ttse').value='b'}}catch(e){}}
 async function api(path,opt){const base=localBase();if(!base)throw new Error('ต้องรันผ่าน python app.py เพื่อใช้ฟังก์ชันนี้');const r=await fetch(base+path,{headers:{'Content-Type':'application/json'},...(opt||{})});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 async function loadMemory(){try{const j=await api('/api/memory');if(j&&j.memory)mem=j.memory;renderMemStatus()}catch(e){mem=mem||{profile:{},facts:[],preferences:[],notes:[],history_summary:""};renderMemStatus(true)}}
 async function updateMemory(patch){try{const j=await api('/api/memory',{method:'POST',body:JSON.stringify(patch||{})});if(j&&j.memory)mem=j.memory;renderMemStatus()}catch(e){/* ignore in static mode */}}
@@ -1109,6 +1109,20 @@ return answer;
 const md=t=>String(t||'').split('```').map((p,i)=>i%2?'<div class="cb"><button class="cpy" type="button">คัดลอกโค้ด</button><pre><code>'+esc(p.replace(/^[\w+#.-]*\n/,''))+'</code></pre></div>':esc(p).replace(/`([^`\n]+)`/g,'<code>$1</code>')).join('');
 const plain=t=>String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{1F900}-\u{1F9FF}\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}]/gu,'').replace(/^[\s>*\-_=~`#|•·]+/gm,'').replace(/[-_=*~`#|<>\\\/]{2,}/g,' ').replace(/[*_#`~>|]/g,'').replace(/\s*\n+\s*/g,'\n').replace(/[ \t]{2,}/g,' ').trim();
 function toast(t){const d=document.createElement('div');d.textContent=redact(t);d.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f2430;color:#fff;padding:10px 18px;border-radius:18px;font-size:14px;z-index:99;max-width:90vw;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),7000)}
+
+async function openBook(text,btn){
+ const old=btn?btn.textContent:'';
+ const w=window.open('','_blank');
+ if(!w){toast('Popup blocked: allow popups to open the book reader.');return}
+ if(btn)btn.textContent='...';
+ try{
+  const j=await api('/api/book/typeset',{method:'POST',body:JSON.stringify({document:String(text||''),title:'Zyphere Reader'})});
+  if(!j.ok||!j.html)throw new Error(j.error||'typeset failed');
+  w.document.open();w.document.write(j.html);w.document.close();
+  toast('Book reader opened. Press the read-aloud button inside it.');
+ }catch(e){try{w.close()}catch(_){}toast('Typeset failed: '+redact(e.message||String(e)))}
+ finally{if(btn)btn.textContent=old}
+}
 function bubble(m,live){const col=$('col');let d;
  if(m.r==='user'){d=document.createElement('div');d.className='u';(m.vids||[]).forEach(u=>{const v=document.createElement('video');v.controls=true;v.src=u;v.style.cssText='width:100%;max-width:420px;border-radius:12px;margin-bottom:6px';d.appendChild(v)});(m.imgs&&m.imgs.length?m.imgs:(m.img?[m.img]:[])).forEach(u=>{const i=document.createElement('img');i.src=u;d.appendChild(i)});d.appendChild(document.createTextNode(m.c+(m.f&&m.f.length?'\n📎 '+m.f.join(', '):'')))}
  else{d=document.createElement('div');d.className='a'+(live?' busy':'');d.innerHTML='<div class="av">'+lg()+'</div><div class="bd"><div class="t"></div></div>';const t=d.querySelector('.t'),bd=d.querySelector('.bd');
@@ -1118,7 +1132,7 @@ function bubble(m,live){const col=$('col');let d;
    if(m.vid){const v=document.createElement('video');v.controls=true;v.preload='metadata';v.src=m.vid;v.style.cssText='width:100%;max-width:640px;border-radius:16px;margin-top:8px';bd.appendChild(v)}
    if(m.vid){const dl=document.createElement('a');dl.href=m.vid;dl.download='zyphire_cinema.mp4';dl.className='spk';dl.textContent='⬇ ดาวน์โหลดวิดีโอ';bd.appendChild(dl)}
   if(!live){const mk=(n,f)=>{const b=document.createElement('button');b.className='spk';b.textContent=n;b.onclick=()=>f(b);bd.appendChild(b)};
-   mk('ฟัง',b=>{if(b.dataset.on==='1'){stopSpeak();b.dataset.on='0';b.textContent='ฟัง';return}b.dataset.on='1';b.textContent='หยุด';lastLang=resolveLang(m.c);speak(m.c,b).then(()=>{b.dataset.on='0';b.textContent='ฟัง'}).catch(()=>{b.dataset.on='0';b.textContent='ฟัง'})});mk('คัดลอก',b=>{navigator.clipboard&&navigator.clipboard.writeText(m.c);b.textContent='คัดลอกแล้ว'});mk('ถูกใจ',b=>giveFeedback(m,1,b));mk('ปรับปรุง',b=>giveFeedback(m,0,b))}}
+   mk('ฟัง',b=>{if(b.dataset.on==='1'){stopSpeak();b.dataset.on='0';b.textContent='ฟัง';return}b.dataset.on='1';b.textContent='หยุด';lastLang=resolveLang(m.c);speak(m.c,b).then(()=>{b.dataset.on='0';b.textContent='ฟัง'}).catch(()=>{b.dataset.on='0';b.textContent='ฟัง'})});mk('จัดหนังสือ',b=>openBook(m.c,b));mk('คัดลอก',b=>{navigator.clipboard&&navigator.clipboard.writeText(m.c);b.textContent='คัดลอกแล้ว'});mk('ถูกใจ',b=>giveFeedback(m,1,b));mk('ปรับปรุง',b=>giveFeedback(m,0,b))}}
  col.appendChild(d);$('chat').scrollTop=1e9;return d}
 
 function imagineLocal(t){
@@ -1255,11 +1269,26 @@ async function execTool(call){const name=call.tool,args=call.args||{};
 
 let spkTok=0,ac=null,curAud=null,speaking=false,ttsQ=[],ttsPlaying=false,drainTok=0,streamBuf='',lastStreamLen=0,streamSpoke=false,noStreamTTS=false;
 let voiceOwner=0;
+try{if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();}}catch(e){}
 function claimVoice(){const me=++voiceOwner;ttsQ=[];try{curAud&&curAud.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{curSR&&curSR.abort()}catch(e){}return me}
 function voiceAlive(me){return me===voiceOwner}
 
 function stopSpeak(){spkTok++;ttsQ=[];speaking=false;try{curSR&&curSR.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{curAud&&curAud.pause()}catch(e){}}
-function sayOne(t){return new Promise(res=>{try{if(!window.speechSynthesis)return res(false);const u=new SpeechSynthesisUtterance(t);u.lang=lastLang==='en'?'en-GB':'th-TH';u.rate=+getK('zy_rate')||1.1;u.onend=()=>res(true);u.onerror=()=>res(false);speechSynthesis.speak(u)}catch(e){res(false)}})}
+function sayOne(t){return new Promise(res=>{try{
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return res(false);
+ const u=new SpeechSynthesisUtterance(t);
+ const th=lastLang!=='en';
+ const vs=window.speechSynthesis.getVoices()||[];
+ const v=th?(vs.find(x=>/th[-_]?TH/i.test(x.lang)||/thai/i.test(x.name))||vs.find(x=>/^th/i.test(x.lang)))
+            :(vs.find(x=>/^en[-_]?GB/i.test(x.lang))||vs.find(x=>/^en/i.test(x.lang)));
+ if(v)u.voice=v;
+ u.lang=(v&&v.lang)?v.lang:(th?'th-TH':'en-GB');
+ u.rate=+getK('zy_rate')||1.05;u.pitch=+getK('zy_pitch')||-3;
+ let done=false;const fin=ok=>{if(done)return;done=true;res(ok)};
+ u.onend=()=>fin(true);u.onerror=()=>fin(false);
+ speechSynthesis.speak(u);
+ setTimeout(()=>fin(false),Math.max(4000,t.length*120));
+}catch(e){res(false)}})}
 const THD=['ศูนย์','หนึ่ง','สอง','สาม','สี่','ห้า','หก','เจ็ด','แปด','เก้า'];
 const TTS_SYMBOLS={
   '&':'และ', '@':'ที่', '#':'แฮช', '$':'ดอลลาร์', '%':'เปอร์เซ็นต์',
@@ -1383,11 +1412,13 @@ async function speak(text,btn){
   if(!voiceAlive(me))return;
   if(okAll){if(btn)btn.textContent='ฟัง';speaking=false;return}
  }
+ let spoken=0;
  for(const p of ttsParts(clean)){
   if(!voiceAlive(me))return;
-  await sayOne(p);
+  if(await sayOne(p))spoken++;
  }
- if(btn)btn.textContent='ฟัง';speaking=false
+ if(btn)btn.textContent='ฟัง';speaking=false;
+ if(!spoken)toast('No voice played. Choose browser voice in settings or install a Thai voice in your browser.');
 }
 function ttsUrl(p){const v=getK('zy_'+(lastLang==='en'?'envoice':'thvoice'))||'';const rt=Math.max(-10,Math.min(15,Math.round(((+getK('zy_rate')||0.85)-1)*100)));const pt=encodeURIComponent(getK('zy_pitch')||'-6');return localBase()+'/tts?lang='+lastLang+'&rate='+rt+'&voice='+encodeURIComponent(v)+'&pitch='+pt+'&text='+encodeURIComponent(p)}
 async function drainTTS(me){
@@ -2173,12 +2204,12 @@ function paintK(id){const el=$('k-'+id),k=key(id),n=P[id].n;el.value='';el.place
 function commitK(id){const el=$('k-'+id),v=el.value.trim();if(!v)return false;setK('zyphere_'+id+'_key',v);paintK(id);return true}
 renderStatusPanel();
 if($('setBtn'))$('setBtn').onclick=()=>{KIDS.forEach(id=>{paintK(id);$('k-'+id).onchange=()=>commitK(id)&&toast('บันทึกคีย์ '+P[id].n+' แล้ว');$('kx-'+id).onclick=()=>{if(confirm('ลบคีย์ '+P[id].n+' ?')){setK('zyphere_'+id+'_key','');paintK(id)}}});$('custom').value=getK('zy_custom');$('briefOn').checked=getK('zy_brief')!=='0';$('critiqueOn').checked=getK('zy_critique')==='1';renderMemStatus(!localBase());$('set').style.display='flex'};
-$('doneBtn').onclick=()=>{KIDS.forEach(commitK);setK('zy_custom',$('custom').value);setK('zy_brain',$('brain').value);setK('zy_lang',$('lang').value);setK('zy_rate',$('rate').value);setK('zy_pitch',$('pitch').value);$('rv').textContent=$('rate').value+'x';setK('zy_persona',$('persona').value);setK('zy_code',$('codeMode').value);setK('zy_ttse',$('ttse').value);setK('zy_thvoice',$('thvoice').value);setK('zy_envoice',$('envoice').value);setK('zy_ttsurl',$('ttsurl').value.trim());agentOn=$('agentMode').value==='on';setK('zy_agent',agentOn?'1':'0');setK('zy_brief',$('briefOn').checked?'1':'0');setK('zy_critique',$('critiqueOn').checked?'1':'0');$('agentBtn').classList.toggle('on',agentOn);$('set').style.display='none'};
+$('doneBtn').onclick=()=>{KIDS.forEach(commitK);setK('zy_custom',$('custom').value);setK('zy_brain',$('brain').value);setK('zy_lang',$('lang').value);setK('zy_rate',$('rate').value);setK('zy_pitch',$('pitch').value);$('rv').textContent=$('rate').value+'x';setK('zy_persona',$('persona').value);setK('zy_code',$('codeMode').value);setK('zy_ttse',$('ttse').value);setK('zy_ttse_lock','1');setK('zy_thvoice',$('thvoice').value);setK('zy_envoice',$('envoice').value);setK('zy_ttsurl',$('ttsurl').value.trim());agentOn=$('agentMode').value==='on';setK('zy_agent',agentOn?'1':'0');setK('zy_brief',$('briefOn').checked?'1':'0');setK('zy_critique',$('critiqueOn').checked?'1':'0');$('agentBtn').classList.toggle('on',agentOn);$('set').style.display='none'};
 $('set').onclick=e=>{if(e.target===$('set'))$('doneBtn').click()};
 $('wipeBtn').onclick=()=>{if(confirm('ลบแชททั้งหมด?')){chats=[];cur=null;save();view()}};
 $('wipeMemBtn').onclick=async()=>{if(!confirm('ล้างความจำที่สะสมไว้ทั้งหมด?'))return;try{await updateMemory({clear:'all'});toast('ล้างความจำแล้ว')}catch(e){toast('ล้างความจำไม่ได้ (ต้องรันผ่าน python app.py)')}};
 $('rate').oninput=function(){$('rv').textContent=this.value+'x'};$('rv').textContent=$('rate').value+'x';
-$('testBtn').onclick=async()=>{lastLang='th';const g=localAns('สวัสดีครับ')||'สวัสดีครับ ผมไซเฟอร์ พร้อมช่วยคุณแล้วครับ';toast(g);await speak(g)};
+$('testBtn').onclick=async()=>{lastLang='th';const g=localAns('สวัสดีครับ')||'สวัสดีครับ ผมไซเฟอร์ พร้อมช่วยคุณแล้วครับ';toast(g);try{const st=await api('/api/tts/status');if(st&&st.server_engine==='browser-only')toast('Server TTS unavailable; using browser voice. Install a Thai voice if silent.')}catch(e){}await speak(g)};
 $('agentBtn').classList.toggle('on',agentOn);
 // ไม่เด้งหน้าตั้งค่าเองตอนเปิด — ผู้ใช้เป็นคนกดเองเท่านั้น
 $('logo').innerHTML=lg()+'<span>Zyphere</span>';
