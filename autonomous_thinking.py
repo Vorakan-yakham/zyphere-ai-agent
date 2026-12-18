@@ -502,9 +502,18 @@ class AutonomousMind:
                 item["reflection"]["next_checks"] = ["ติดตามข้อมูลใหม่เพื่อยืนยันซ้ำในรอบถัดไป"]
 
             if accepted and do_learn and callable(self.learn_fn):
+                evidence = []
+                for ev in (res.get("evidence") or [])[:5]:
+                    if isinstance(ev, dict):
+                        evidence.append({
+                            "title": _clip(ev.get("title") or ev.get("source") or "", 200),
+                            "url": _clip(ev.get("url") or "", 500),
+                            "source": _clip(ev.get("source") or "", 120),
+                            "snippet": _clip(ev.get("snippet") or ev.get("text") or ev.get("summary") or "", 400),
+                        })
                 entry = {
                     "topic": _clip("คิดเอง: " + topic, 160),
-                    "summary": answer[:1200],
+                    "summary": answer[:1600],
                     "points": checks[:5] or [_clip(answer, 240)],
                     "source": "autonomous-mind",
                     "tags": ["autonomous", item["kind"]],
@@ -512,12 +521,15 @@ class AutonomousMind:
                     "confidence": conf,
                     "question": question,
                     "critique_score": item["critique_score"],
+                    "evidence": evidence,
+                    "next_steps": checks[:5],
                 }
                 try:
                     self._learning = True
                     saved = self.learn_fn(entry)
                     item["learned"] = [{"topic": (saved or {}).get("topic") or entry["topic"],
-                                        "id": (saved or {}).get("id") if isinstance(saved, dict) else None}]
+                                        "id": (saved or {}).get("id") if isinstance(saved, dict) else None,
+                                        "status": (saved or {}).get("status") if isinstance(saved, dict) else None}]
                     learned_all.extend(item["learned"])
                 except Exception as e:
                     item["learned"] = []
