@@ -21,19 +21,36 @@ PLAN (แบ่งหน้าทั้งหมด) → WRITE หน้า 1 �
 6. **บันทึกไฟล์จริง** ที่ `data/one_shot/<ชื่อ>_<timestamp>.md`
 7. **รายงานตรง ๆ** ถ้าไม่จบ `complete: false` พร้อม error รายหน้า ไม่แกล้งทำเป็นเสร็จ
 
-## ใช้ผ่าน API
+## ใช้ผ่าน API (แนะนำ: background job ไม่ timeout)
 
+เริ่มงาน (คืน job_id ทันที):
 ```http
 POST /api/task/run
 Content-Type: application/json
 
 {
-  "task": "เขียนนิทานเรื่องกระต่ายน้อยกับดวงดาว 12 หน้า ให้จบสมบูรณ์",
-  "pages": 12,
+  "task": "เขียนรายงานสรุปกรณี NEC AI Workforce 10 หน้า",
+  "pages": 10,
   "min_chars_per_page": 1200,
-  "outline": "ตัวละคร: บิ๊บ, กระรอก, นกฮูก, แกะ / ฉาก: ทุ่งหญ้ายามคืน",
-  "style": "อบอุ่น ครับ มีบทสนทนา"
+  "background": true
 }
+```
+
+เช็กความคืบหน้า/ผล:
+```http
+POST /api/task/job
+{"job_id":"<id>"}
+```
+
+ดูงานทั้งหมด:
+```http
+POST /api/task/jobs
+{}
+```
+
+โหมดเดิม (รอจนจบใน request เดียว เฉพาะงานสั้น):
+```json
+{"task":"...","pages":3,"background":false}
 ```
 
 ผลลัพธ์:
