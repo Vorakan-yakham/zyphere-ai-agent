@@ -4,22 +4,23 @@
 
 ## สิ่งที่โลกำลังทำ (ตัวอย่างจริง)
 
-- Swiss Style (design)
 - Graphic communication
+- Swiss Style (design)
+- Peter Saville (graphic designer)
 - Graphic design
-- Typography
-- Poster
+- Polish School of Posters
 - Visual Design Principles: An Empirical Study of Design Lore
-- Visual Design Principles for Usable Interfaces
 - The influence of the instruction of visual design principles on improving pre-service teachers’ visual literacy
-- Analysis on visual design principles of a webpage
+- Visual Design Principles for Usable Interfaces
 - Teaching Visual Design Principles for Computer Science Students
-- A Generic Fundus Image Enhancement Network Boosted by Frequency Self-supervised Representation Learning
+- Analysis on visual design principles of a webpage
 - Long-Horizon Analog Design Bench: Benchmarking Agents on Hours-Long Analog and Mixed-Signal Circuit Design Tasks
+- A Generic Fundus Image Enhancement Network Boosted by Frequency Self-supervised Representation Learning
 
 ## คำสั่งพัฒนาที่ระบบตั้งขึ้นเอง
 
 - วิศวกรกราฟิก → นำหลักการ typography/composition ที่เจอมาปรับ poster/cover รอบหน้า
 - วิศวกรภาพ → ลองเทคนิค procedural/generative ใหม่ใน own_image_lab แล้ววัด contrast
+- วิศวกรสื่อ → ปรับ film_editor ให้การตัด/เคลื่อนกล้องสมจริงขึ้นตามที่โลกทำ
 
 ห้ามรอป้อนความรู้ — ออกไปดูงานโลกแล้วนำมาพัฒนาตนเองทุก.rอบ

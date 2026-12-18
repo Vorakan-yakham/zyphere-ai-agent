@@ -1,20 +1,20 @@
 # ตรวจสอบงานทุกด้านโดยทีม QA อิสระ
 
-KEEP=9 · FIX=8 · UNKNOWN=1
+KEEP=10 · FIX=8 · UNKNOWN=0
 
 | ด้าน | ผล | หลักฐาน | ผู้ตรวจ |
 |---|---|---|---|
-| backend /api/health | FIX | HTTP 0 module 'requests' has no attribute 'get' | นักตรวจสอบระบบ |
-| backend /api/brain/status | FIX | HTTP 0 module 'requests' has no attribute 'get' | นักตรวจสอบระบบ |
-| backend /api/council/autonomous/status | FIX | HTTP 0 module 'requests' has no attribute 'get' | นักตรวจสอบระบบ |
-| backend /api/supervisors/status | FIX | HTTP 0 module 'requests' has no attribute 'get' | นักตรวจสอบระบบ |
-| backend /api/conversation/status | FIX | HTTP 0 module 'requests' has no attribute 'get' | นักตรวจสอบระบบ |
-| backend /api/media/capabilities | FIX | HTTP 0 module 'requests' has no attribute 'get' | นักตรวจสอบระบบ |
-| backend /api/auto-grow/status | FIX | HTTP 0 module 'requests' has no attribute 'get' | นักตรวจสอบระบบ |
+| backend /api/health | FIX | HTTP 503  | นักตรวจสอบระบบ |
+| backend /api/brain/status | FIX | HTTP 503  | นักตรวจสอบระบบ |
+| backend /api/council/autonomous/status | FIX | HTTP 503  | นักตรวจสอบระบบ |
+| backend /api/supervisors/status | FIX | HTTP 429 <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta htt | นักตรวจสอบระบบ |
+| backend /api/conversation/status | FIX | HTTP 429 <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta htt | นักตรวจสอบระบบ |
+| backend /api/media/capabilities | FIX | HTTP 429 <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta htt | นักตรวจสอบระบบ |
+| backend /api/auto-grow/status | FIX | HTTP 429 <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta htt | นักตรวจสอบระบบ |
 | TTS ตัวเลขไทย | KEEP | PASS Thai TTS numbers - 23 cardinal fixtures + context cases
  | นักตรวจสอบภาษา |
 | UI สร้างภาพ/วิดีโอในแชท | KEEP | download button=True, old modal=False | นักตรวจสอบประสบการณ์ผู้ใช้ |
-| วิดีโอ + เสียง | UNKNOWN | module 'requests' has no attribute 'get' | นักตรวจสอบสื่อ |
+| วิดีโอ + เสียง | KEEP | bytes=15701733 audio=True | นักตรวจสอบสื่อ |
 | grafpic lab own_image_lab.py | KEEP | found | นักตรวจสอบสื่อ |
 | grafpic lab photo_enhancement.py | KEEP | found | นักตรวจสอบสื่อ |
 | grafpic lab media_twin_track.py | KEEP | found | นักตรวจสอบสื่อ |

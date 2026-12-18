@@ -15,8 +15,8 @@
 | image | Optimization of Artifact Free Image Upscaling Using Genetic  | openalex | https://openalex.org/W3148694142 |
 | image | Video resampling algorithm for simultaneous deinterlacing an | openalex | https://doi.org/10.1186/1687-6180-2013-188 |
 | video | Deep Video Frame Interpolation Using Cyclic Frame Generation | openalex | https://doi.org/10.1609/aaai.v33i01.33018794 |
+| video | LumosFlow: Latent Space Motion Generation for Video Frame In | openalex | https://doi.org/10.48550/arxiv.2506.02497 |
 | video | Improved side information generation with iterative decoding | openalex | https://doi.org/10.1109/icip.2008.4712233 |
-| video | P‐3.12: Adaptive Frame Interpolation for Integral Imaging Vi | openalex | https://doi.org/10.1002/sdtp.70003_304 |
 | audio | Efficient Neural Audio Synthesis | openalex | https://doi.org/10.48550/arxiv.1802.08435 |
 | audio | Upsampling Artifacts in Neural Audio Synthesis | openalex | https://doi.org/10.1109/icassp39728.2021.9414913 |
 | audio | Neural Audio Synthesis of Musical Notes with WaveNet Autoenc | openalex | https://doi.org/10.48550/arxiv.1704.01279 |
@@ -25,4 +25,4 @@
 | design | Typography and English as a Second Language (ESL) Reading: I | openalex | https://openalex.org/W7111791264 |
 | render | Survey of Real‐Time Rendering Techniques for Crowds | openalex | https://doi.org/10.1111/j.1467-8659.2005.00844.x |
 | render | Real‐Time Rendering Techniques with Hardware Tessellation | openalex | https://doi.org/10.1111/cgf.12714 |
-| render | Interdisciplinary Perspectives on Real-Time Rendering Techni | openalex | https://doi.org/10.5281/zenodo.22173013 |
+| render | GPU-based real-time rendering techniques of massive waving g | openalex | https://openalex.org/W2361537525 |

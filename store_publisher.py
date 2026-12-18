@@ -126,7 +126,7 @@ input{{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:1
 .dl{{display:block;text-align:center;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;text-decoration:none;border-radius:11px;padding:12px;margin-top:12px;font-weight:600}}
 .pill{{display:inline-block;background:#fef3c7;color:#92400e;border-radius:99px;padding:5px 11px;font-size:12px}}
 footer{{text-align:center;color:var(--mut);font-size:12px;padding:30px 16px 44px;border-top:1px solid var(--line)}}
-@media(max-width:600px){{.hero{{padding:34px 22px}}.hero h1{{font-size:27px}}.cover{{height:240px}}}}
+@media(max-width:600px){{.hero{{padding:34px 22px}}.hero h1{{font-size:27px}}.cover{{height:240px}}}
 </style></head><body>
 <nav class="top"><div class="nav"><div class="logo"><span class="mark">✦</span> Zyphere <span style="color:#6b7280;font-weight:500">Books</span></div>
 <button class="gbtn" id="gLogin" onclick="googleLogin()">เข้าสู่ระบบด้วย Google</button></div></nav>
@@ -180,7 +180,7 @@ async function submitPay(){{
   if(cfg.omise_enabled){{const p=await(await fetch(API+'/api/store/pay/omise',{{method:'POST',headers:{{'Content-Type':'application/json'}},
     body:JSON.stringify({{order_id:oid,token:tk}})}})).json();
    if(!p.ok)throw new Error(p.error);if(p.authorize_uri){{location.href=p.authorize_uri;return}}
-   if(p.qr){{$('pQR').src=p.qr;alert('สแกน QR จากประตูชำระเงินครับ');return}}}}
+   if(p.qr){{$('pQR').src=p.qr;alert('สแกน QR จากประตูชำระเงินครับ');return}}}
   const s=await(await fetch(API+'/api/store/submit',{{method:'POST',headers:{{'Content-Type':'application/json'}},
    body:JSON.stringify({{order_id:oid,token:tk,ref:$('pRef').value}})}})).json();
   if(!s.ok)throw new Error(s.error);$('pOrder').textContent=oid;show('vWait');loadMy();}}
@@ -196,16 +196,16 @@ async function loadMy(){{const t=utoken();if(!t)return;
   $('myMsg').style.display=(j.orders||[]).length?'none':'block';
   $('myList').innerHTML=(j.orders||[]).map(o=>'<div style="padding:8px 0;border-bottom:1px solid #eef0f5">'+esc(o.product)+
    ' — <b>฿'+Number(o.amount).toLocaleString('th-TH')+'</b> · '+esc(o.status)+'</div>').join('');}}
- catch(e){{}}}}
+ catch(e){{}}}
 async function ownerDownload(){{const j=await(await fetch(API+'/api/store/owner/download',{{method:'POST',headers:{{'Content-Type':'application/json'}},
  body:JSON.stringify({{token:utoken()}})}})).json();
  if(j.ok){{$('dl').href=j.url;$('dl').download=j.filename;show('vDone');}}else alert(j.error||'failed');}}
 function esc(s){{return String(s||'').replace(/[&<>]/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;'}}[c]))}}
 (async function(){{const h=location.hash.match(/oauth=([^&]+)/);
  if(h){{try{{const p=new URLSearchParams(decodeURIComponent(h[1]));localStorage.setItem('zy_token',p.get('token')||'');
-  history.replaceState(null,'',location.pathname+location.search);}}catch(e){{}}}}
+  history.replaceState(null,'',location.pathname+location.search);}}catch(e){{}}}
  if(utoken()){{try{{const me=await(await fetch(API+'/api/store/me?token='+encodeURIComponent(utoken()))).json();
-  if(me.ok){{$('gLogin').textContent=me.name||me.email;if(me.me&&me.me.is_owner)$('ownerBox').style.display='block';}}}}catch(e){{}}loadMy();}}
+  if(me.ok){{$('gLogin').textContent=me.name||me.email;if(me.me&&me.me.is_owner)$('ownerBox').style.display='block';}}}catch(e){{}}loadMy();}}
 }})();
 </script></body></html>'''
     return doc

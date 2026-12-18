@@ -135,8 +135,8 @@ li{{margin-left:22px}}
 .chapter{{page-break-before:always;border-top:3px solid #6366f1;padding-top:24px;margin-top:48px}}
 .sep{{border-top:1px solid #e5e7eb;margin:30px 0}}
 footer{{text-align:center;color:#9ca3af;font-size:12px;margin-top:50px}}
-@media print{{body{{background:#fff}}.book{{box-shadow:none;margin:0;max-width:none;padding:0}}}}
-@media(max-width:640px){{.book{{padding:28px 20px}}.cover h1{{font-size:27px}}}}
+@media print{{body{{background:#fff}}.book{{box-shadow:none;margin:0;max-width:none;padding:0}}}
+@media(max-width:640px){{.book{{padding:28px 20px}}.cover h1{{font-size:27px}}}
 </style></head><body><div class="book">
 <div class="cover"><div class="brand">ZYPHERE · BOOK SERIES</div>
 <h1>{_h.escape(faculty)}</h1>

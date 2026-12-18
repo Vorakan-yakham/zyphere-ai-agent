@@ -51,10 +51,10 @@ def run(apply=True):
                     open(p, "wb").write(raw[3:])
                 fixes.append("stripped BOM from " + f)
             s = open(p, encoding="utf-8", errors="replace").read()
-            if "}}}" in s:
+            if "}}" in s:
                 if apply:
-                    open(p, "w", encoding="utf-8").write(s.replace("}}}", "}}"))
-                fixes.append("collapsed stray }}} in " + f)
+                    open(p, "w", encoding="utf-8").write(s.replace("}}", "}}"))
+                fixes.append("collapsed stray }} in " + f)
         issues.append({"type": "python_syntax_repaired", "detail": bad[:5]})
 
     # 2) workflow indentation (YAML block scalar requires >=10 spaces)

@@ -96,8 +96,8 @@ p.ref{{font-size:12px;color:var(--mut);border-left:2px solid var(--line);padding
 .gloss h2{{margin-top:0}}
 .colophon{{font:500 11px var(--head);color:var(--mut);border-top:1px solid var(--line);margin-top:36px;padding-top:14px;line-height:1.9}}
 footer{{text-align:center;font-size:11px;color:var(--mut);margin-top:30px}}
-@media print{{body{{background:#fff}}.book{{box-shadow:none;margin:0;max-width:none;padding:0}}}}
-@media(max-width:640px){{.book{{padding:30px 20px}}.title h1{{font-size:28px}}}}
+@media print{{body{{background:#fff}}.book{{box-shadow:none;margin:0;max-width:none;padding:0}}}
+@media(max-width:640px){{.book{{padding:30px 20px}}.title h1{{font-size:28px}}}
 </style></head><body><div class="book">
 <div class="half">ZYPHERE · BOOK SERIES</div>
 <div class="title"><h1>{H.escape(faculty)}</h1><div class="by">Zyphere Research Team</div></div>

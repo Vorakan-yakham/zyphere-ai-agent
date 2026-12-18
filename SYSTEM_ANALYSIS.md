@@ -1,8 +1,8 @@
 # รายงานนักวิเคราะห์ระบบ / ฐานข้อมูล / โปรแกรมเมอร์
 
-วันที่: 2026-11-20 04:05
+วันที่: 2026-12-18 18:09
 
-ผลตรวจ: **16/16 ผ่าน**
+ผลตรวจ: **15/16 ผ่าน**
 
 | รายการ | ผล | รายละเอียด |
 |---|---|---|
@@ -12,7 +12,7 @@
 | Database persistence | ผ่าน | มี remote KV + GitHub storage |
 | Concurrency safety | ผ่าน | มี lock ป้องกัน order ชนกัน |
 | No secrets in source | ผ่าน | ไม่พบ key ฝังในโค้ด |
-| No duplicate routes | ผ่าน | ไม่มี route ซ้ำ |
+| No duplicate routes | ไม่ผ่าน | route ซ้ำ: /api/eval/run |
 | Language faculty applied | ผ่าน | ภาษาถูกตรวจทุกบรรทัด |
 | Analytics & dashboards | ผ่าน | มี admin stats + ประวัติลูกค้า |
 | Safe Thai correction rules | ผ่าน | ไม่มีกฎที่ทำลายคำถูกต้อง |

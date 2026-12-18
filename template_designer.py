@@ -144,7 +144,7 @@ nav{{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.86);backdrop-
 .price{{font:700 18px Inter;color:var(--acc)}}
 button{{border:0;background:var(--acc);color:#fff;border-radius:10px;padding:9px 15px;font-weight:600;cursor:pointer}}
 footer{{text-align:center;color:var(--mut);font-size:12px;padding:30px 16px 46px;border-top:1px solid var(--line)}}
-@media(max-width:640px){{.hero{{padding:32px 22px}}.hero h1{{font-size:27px}}}}
+@media(max-width:640px){{.hero{{padding:32px 22px}}.hero h1{{font-size:27px}}}
 </style></head><body>
 <nav><div class="nav"><div class="logo"><span class="mark">✦</span> Zyphere <span style="color:var(--mut);font-weight:500">Studio</span></div>
 <span class="tag">{subtitle}</span></div></nav>

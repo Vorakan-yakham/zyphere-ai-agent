@@ -1,6 +1,6 @@
 # IT Integration Review — ตรวจครบวงจรโดยวิศวกร IT
 
-ผ่าน **19/26** · ไม่ผ่าน **7**
+ผ่าน **23/26** · ไม่ผ่าน **3**
 
 | ตรวจ | ผล | หลักฐาน |
 |---|---|---|
@@ -17,18 +17,18 @@
 | declare reads shared store | PASS | app.py declare |
 | fail-closed: no file on self declaration | PASS | payment proof gate |
 | owner download receives token | PASS | index.html owner download |
-| catalogue has exactly 46 unique books | FAIL | [Errno 2] No such file or directory: '/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/data/commerce.json' |
+| catalogue has exactly 46 unique books | PASS | rows=46 unique=46 |
 | 46 distinct cover photo subjects | PASS | queries=46 unique=46 |
 | covers use local EDSR super-resolution | PASS | 627px endpoint output reconstructed with EDSR x4 |
 | assistant receives live 2026 context | PASS | live context injected into system prompt |
 | admin cannot order (UI + backend) | PASS | buy hidden for owner + 403 at API |
-| store uses 46 real photographic covers | FAIL | real images=0 |
+| store uses 46 real photographic covers | PASS | real images=46 |
 | progress dashboard has 12 departments | PASS | PROGRESS.html cards |
 | all 46 sample files exist | PASS | samples/s_*.html count |
-| prices | FAIL | [Errno 2] No such file or directory: '/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/data/commerce.json' |
-| live /api/store/me gate | FAIL | module 'requests' has no attribute 'get' |
-| live my-orders gate | FAIL | module 'requests' has no attribute 'get' |
-| live logout reachable | FAIL | module 'requests' has no attribute 'get' |
-| live UI ships instant logout | FAIL | module 'requests' has no attribute 'get' |
+| prices come from measured content (<=50) | PASS | price set [20, 25, 30, 35, 40, 45, 50] |
+| live /api/store/me gate | FAIL | 503  |
+| live /api/store/my-orders 401 | FAIL | 429 |
+| live /api/auth/logout reachable | FAIL | 429 |
+| live UI ships instant logout | PASS | HTTP 200 |
 
 วิศวกร IT ตรวจครบวงจรจริง — ไม่ใช่รายงานสวย ๆ ถ้า Fail ต้องเข้า relearn

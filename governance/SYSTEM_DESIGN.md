@@ -1,6 +1,6 @@
 # System Design — สัญญาสถาปัตยกรรมที่บังคับใช้ได้
 
-ตรวจ **15/15** invariant · ฝ่าฝืน **0**
+ตรวจ **14/15** invariant · ฝ่าฝืน **1**
 
 ## องค์ประกอบและเจ้าของ
 
@@ -38,6 +38,6 @@
 | payment_gate | self declaration NEVER releases file | PASS | declare |
 | brain | durable store configured | PASS | remote KV |
 | automation | QA + IT review gate wired | PASS | autonomy.yml |
-| auth | live: anonymous orders blocked | PASS | HTTP 401 |
+| auth | live: anonymous orders blocked | FAIL | HTTP 503 |
 
 แผนที่เขียนไว้ต้องถูกตรวจกับของจริง — ถ้า Fail ห้ามปล่อย เข้า relearn

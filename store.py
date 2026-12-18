@@ -335,7 +335,7 @@ input:focus{{border-color:#a5b4fc;box-shadow:0 0 0 3px #eef2ff}}
 .st-wait{{background:#fef3c7;color:#92400e}}.st-ok{{background:#dcfce7;color:#166534}}.st-rej{{background:#fee2e2;color:#991b1b}}
 .mini{{font-size:12px;color:var(--mut)}}
 footer{{text-align:center;color:var(--mut);font-size:12px;padding:26px 16px 40px;border-top:1px solid var(--line)}}
-@media(max-width:600px){{.hero{{padding:28px 22px}}.hero h1{{font-size:25px}}.search{{width:100%}}}}
+@media(max-width:600px){{.hero{{padding:28px 22px}}.hero h1{{font-size:25px}}.search{{width:100%}}}
 </style></head><body>
 <nav><div class="navin"><div class="logo"><span class="mark">✦</span><span>Zyphere <span style="color:#6b7280;font-weight:500">Store</span></span></div>
 <button class="gbtn" id="gLogin" onclick="googleLogin()">{copy['login']}</button></div></nav>
@@ -427,7 +427,7 @@ async function loadMy(){{
  const t=utoken();if(!t)return;
  try{{const st=await(await fetch(API+'/api/store/my/stats?token='+encodeURIComponent(t))).json();
   if(st.ok){{$('myStats').style.display='block';
-   $('myStats').textContent='ซื้อไปแล้ว '+st.books+' เล่ม · รวม '+Number(st.spent).toLocaleString('th-TH')+' บาท · คลิกสินค้า '+st.clicks+' ครั้ง';}}}}catch(e){{}}
+   $('myStats').textContent='ซื้อไปแล้ว '+st.books+' เล่ม · รวม '+Number(st.spent).toLocaleString('th-TH')+' บาท · คลิกสินค้า '+st.clicks+' ครั้ง';}}}catch(e){{}}
  try{{const j=await(await fetch(API+'/api/store/my-orders?token='+encodeURIComponent(t))).json();
   if(!j.ok)throw new Error(j.error||'failed');
   const os=j.orders||[];
@@ -457,9 +457,9 @@ async function ownerDownload(){{
 (async function(){{
  const h=location.hash.match(/oauth=([^&]+)/);
  if(h){{try{{const p=new URLSearchParams(decodeURIComponent(h[1]));localStorage.setItem('zy_token',p.get('token')||'');
-   history.replaceState(null,'',location.pathname+location.search);}}catch(e){{}}}}
+   history.replaceState(null,'',location.pathname+location.search);}}catch(e){{}}}
  if(utoken()){{try{{const me=await(await fetch(API+'/api/store/me?token='+encodeURIComponent(utoken()))).json();
-   if(me.ok){{$('gLogin').textContent=me.name||me.email;$('gLogin').onclick=loadMy;if(me.me && me.me.is_owner) $('ownerBox').style.display='block';}}}}catch(e){{}}loadMy();}}
+   if(me.ok){{$('gLogin').textContent=me.name||me.email;$('gLogin').onclick=loadMy;if(me.me && me.me.is_owner) $('ownerBox').style.display='block';}}}catch(e){{}}loadMy();}}
 }})();
 </script></body></html>'''
         fp = os.path.join(self.out_dir, "STORE.html")
