@@ -209,9 +209,29 @@ class AutonomousMind:
                 out.append({"topic": _clip(question, 200), "question": question,
                             "kind": "curiosity", "priority": 5})
 
+        # learn from real chat/questions the system has seen (self-learning from use)
+        for c in (obs.get("recent_questions") or [])[:6]:
+            if isinstance(c, dict):
+                t = _clip(c.get("topic") or c.get("question"), 200)
+                q = _clip(c.get("question") or t, 1200)
+            else:
+                t = _clip(c, 200)
+                q = t
+            if t and len(t) >= 6:
+                out.append({
+                    "topic": t,
+                    "question": "สรุปคำตอบที่ถูกต้อง ตรวจสอบได้ และควรจำไว้สำหรับคำถามนี้: %s" % (q or t),
+                    "kind": "chat_learning", "priority": 6,
+                })
+
         with self._lock:
             queued = list(self._queue)
         out.extend(queued)
+
+        # Self-seed: if nothing to think about, deepen/verify existing knowledge
+        # or use safe default study topics so the system never sits idle.
+        if not out:
+            out.extend(self._self_seed_candidates(obs))
 
         # Dedupe by token signature and penalise recently-thought topics.
         seen = set()
@@ -230,6 +250,45 @@ class AutonomousMind:
             unique.append(c)
         unique.sort(key=lambda x: -float(x.get("priority") or 1))
         return unique
+
+    def _self_seed_candidates(self, obs):
+        """Generate autonomous study topics when no explicit goal/gap/queue exists."""
+        seeds = []
+        items = obs.get("knowledge_items") or []
+        if isinstance(items, list):
+            def _k(it):
+                if not isinstance(it, dict):
+                    return (9, 9e18)
+                try:
+                    conf = float(it.get("confidence") or 0.5)
+                except Exception:
+                    conf = 0.5
+                try:
+                    ts = int(it.get("updated_at") or it.get("created_at") or 0)
+                except Exception:
+                    ts = 0
+                return (conf, ts)
+            for it in sorted([x for x in items if isinstance(x, dict)], key=_k)[:8]:
+                topic = _clip(it.get("topic") or it.get("title"), 200)
+                if not topic:
+                    continue
+                conf = it.get("confidence")
+                q = "ตรวจสอบความถูกต้อง เติมหลักฐาน และขยายความรู้ให้ลึกขึ้นเรื่อง: %s" % topic
+                if isinstance(conf, (int, float)) and float(conf) < 0.7:
+                    q = "หัวข้อนี้ยังความมั่นใจต่ำ (%s) ช่วยหาหลักฐานและสรุปใหม่: %s" % (conf, topic)
+                seeds.append({"topic": topic, "question": q, "priority": 4, "kind": "self_review"})
+        if not seeds:
+            defaults = [
+                "วิธีตรวจสอบข้อเท็จจริงก่อนบันทึกความรู้",
+                "วิธีสรุปงานยาวให้ครบโดยไม่หลุดรายละเอียดสำคัญ",
+                "วิธีวางแผนงานหลายหน้าตั้งแต่หน้าแรกถึงหน้าสุดท้าย",
+                "วิธีประเมินความเสี่ยงและความปลอดภัยของคำสั่งผู้ใช้",
+            ]
+            for t in defaults:
+                seeds.append({"topic": t,
+                              "question": "ศึกษาหลักการที่ตรวจสอบได้และสรุปเป็นขั้นตอนสำหรับ Zyphere: " + t,
+                              "priority": 3, "kind": "self_seed"})
+        return seeds[:5]
 
     # -------------------------------------------------------------- helpers
     @staticmethod
