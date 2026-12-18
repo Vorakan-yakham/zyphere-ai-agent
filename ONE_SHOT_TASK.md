@@ -48,6 +48,18 @@ POST /api/task/jobs
 {}
 ```
 
+ยกเลิกงาน:
+```http
+POST /api/task/cancel
+{"job_id":"<id>"}
+```
+
+ทำงานที่ค้าง/paused ต่อ (resume):
+```http
+POST /api/task/resume
+{"job_id":"<id>"}
+```
+
 โหมดเดิม (รอจนจบใน request เดียว เฉพาะงานสั้น):
 ```json
 {"task":"...","pages":3,"background":false}
