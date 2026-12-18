@@ -25,11 +25,16 @@ from collections import deque
 
 _MAX_PAGES = 100
 _DEFAULT_MIN_CHARS = 1200
+_BOOK_RE = re.compile(
+    r"(ตำรา|หนังสือ|บทความ|คู่มือ|คอร์ส|หลักสูตร|บทเรียน|e-?book|ebook|textbook|manual|guide|course|lesson|chapter|บทที่|รายงานเชิงลึก|whitepaper)",
+    re.I,
+)
 _CONTINUE = (
     "ต่อจากประโยคสุดท้ายที่เขียนไปเลย เขียนต่อจนหน้านี้สมบูรณ์ "
     "ห้ามสรุปซ้ำ ห้ามเริ่มหน้าใหม่ ห้ามพูดว่า 'จบแล้ว' หรือ 'ขอสรุปสั้น ๆ' "
-    "ให้เขียน prose ต่อเนื่องอีกอย่างน้อย 600 ตัวอักษร "
-    "เติมรายละเอียด ตัวอย่าง บทสนทนา หรือขั้นตอนที่ยังขาด ก่อนปิดท้ายหน้านี้ครับ"
+    "ให้เขียนต่อเนื่องอีกอย่างน้อย 800 ตัวอักษร "
+    "เติมรายละเอียดเชิงลึก ตัวอย่างจริง ขั้นตอน เหตุผล ข้อควรระวัง และกรณีศึกษาให้ครบ "
+    "ถ้าเป็นตำรา/บทความให้มีคำอธิบายชัดเจนเหมือนผู้เชี่ยวชาญสอนผู้อ่าน ก่อนปิดท้ายหน้านี้"
 )
 
 
@@ -52,6 +57,30 @@ def _llm_ready():
         return importlib.util.find_spec("brain_ensemble") is not None
     except Exception:
         return False
+
+
+def _is_book_task(task, style=None):
+    t = str(task or "") + " " + str(style or "")
+    return bool(_BOOK_RE.search(t))
+
+
+_BOOK_DEPTH_RE = re.compile(r"(ตำรา|หนังสือ|textbook|ebook|e-book)", re.I)
+
+
+def _normalize_params(task, pages=10, min_chars_per_page=_DEFAULT_MIN_CHARS, style=None):
+    """Normalise page/length limits with a professional depth floor for books."""
+    try:
+        pages = max(1, min(int(pages or 10), _MAX_PAGES))
+        min_chars = max(300, min(int(min_chars_per_page or _DEFAULT_MIN_CHARS), 10000))
+    except Exception:
+        return None, None
+    if _is_book_task(task, style):
+        min_chars = max(min_chars, 1800)
+        # Only expand the default 10-page request for deep book work; respect
+        # an explicit page count so the user stays in control.
+        if _BOOK_DEPTH_RE.search(str(task or "")) and int(pages or 10) == 10:
+            pages = max(pages, 6)
+    return pages, min_chars
 
 
 class OneShotTaskRunner:
@@ -125,15 +154,22 @@ class OneShotTaskRunner:
         from brain_ensemble import ensemble
         return ensemble(messages)
 
-    def _plan(self, task, pages, outline=None):
+    def _plan(self, task, pages, outline=None, style=None):
         """Return a list of exactly `pages` page titles."""
+        book_mode = _is_book_task(task, style)
         sys = (
+            "You are a senior book/technical author and precise document planner. "
+            "Return JSON only: {\"pages\":[\"...\",\"...\"]}. Give exactly the "
+            "requested number of chapter/page titles in the user's language. "
+            "Titles must cover concepts, examples, practice and pitfalls in a "
+            "progressive professional sequence. No prose, no markdown fence."
+            if book_mode else
             "You are a precise document planner. Return JSON only: "
             "{\"pages\":[\"...\",\"...\"]}. Give exactly the requested number of "
             "short page titles in the user's language. No prose, no markdown fence."
         )
-        user = "Task: %s\nPages: %d\nOutline: %s" % (
-            _clip(task, 4000), pages, _clip(str(outline or ""), 2000)
+        user = "Task: %s\nPages: %d\nOutline: %s\nStyle: %s" % (
+            _clip(task, 4000), pages, _clip(str(outline or ""), 2000), _clip(style or "", 500)
         )
         try:
             res = self._ensemble([
@@ -153,17 +189,19 @@ class OneShotTaskRunner:
             pass
         # Deterministic offline fallback — still exactly `pages` entries.
         base = _clip(task, 70)
+        if book_mode:
+            return ["%s — บทที่ %d" % (base, i + 1) for i in range(pages)]
         return ["%s — ตอนที่ %d" % (base, i + 1) for i in range(pages)]
 
-    def _boost(self, messages, text, min_chars, max_rounds=3):
+    def _boost(self, messages, text, min_chars, max_rounds=4):
         t = str(text or "")
         rounds = 0
         while len(t) < min_chars and rounds < max_rounds:
             rounds += 1
-            tail = t[-3000:]
+            tail = t[-3500:]
             msgs = list(messages)
             msgs.append({"role": "assistant", "content": tail})
-            msgs.append({"role": "user", "content": _CONTINUE})
+            msgs.append({"role": "user", "content": _CONTINUE + " (เป้าหมายอย่างน้อย %d ตัวอักษรในหน้านี้)" % int(min_chars)})
             try:
                 res = self._ensemble(msgs)
             except Exception:
@@ -171,20 +209,24 @@ class OneShotTaskRunner:
             if not isinstance(res, dict) or not res.get("ok"):
                 break
             add = str(res.get("text") or "").strip()
-            if not add or add in t:
+            if not add or add in t or len(add) < 80:
                 break
             t = t.rstrip() + "\n\n" + add
         return t, rounds
 
     def _write_page(self, task, title, idx, total, min_chars, style):
+        book_mode = _is_book_task(task, style)
+        min_chars_eff = max(min_chars, 2200 if book_mode else min_chars)
+        min_paras = 10 if book_mode else 8
         sys = (
             "[ONE-SHOT TASK — PAGE %d/%d]\n" % (idx, total)
-            + "เขียนเนื้อหาหน้านี้ให้สมบูรณ์ในครั้งเดียว ห้ามตอบเป็นโครงร่าง ห้ามสรุปสั้น ๆ "
-            "ห้ามใช้ bullet เว้นแต่งานต้องการ ให้เขียนเป็น prose ต่อเนื่องอย่างน้อย %d ตัวอักษร "
-            "และอย่างน้อย 6 ย่อหน้า เริ่มจากเนื้อหาหน้านี้เลย ห้ามขึ้นต้นด้วย 'นี่คือคำตอบ' "
-            "ห้ามอธิบายว่ากำลังจะเขียน ห้ามแทรกคำเตือน/ลิงก์/เชิงอรรถ "
-            "ใช้ชื่อและโครงที่ผู้ใช้ให้เท่านั้น ห้ามเปลี่ยนแปลง ห้ามแต่งข้อเท็จจริง "
-            "ถ้าไม่แน่ใจให้เขียนว่า 'ยังไม่มีข้อมูลยืนยัน' แทนการเดา\n" % min_chars
+            + "คุณคือนักเขียน/ผู้เชี่ยวชาญระดับมืออาชีพ เขียนเนื้อหาหน้านี้ให้สมบูรณ์ในครั้งเดียว ห้ามตอบเป็นโครงร่าง ห้ามสรุปสั้น ๆ "
+            "ห้ามใช้ bullet/list ยกเว้นผู้ใช้สั่งชัดเจน ให้เขียนเป็นบทความ prose ต่อเนื่องลึก มีการอธิบายเหตุผล ตัวอย่าง ขั้นตอน และข้อควรระวัง "
+            "เขียนอย่างน้อย %d ตัวอักษร และอย่างน้อย %d ย่อหน้า (แต่ละย่อหน้าควรมีเนื้อหาจริง ไม่ใช่ประโยคสั้น ๆ) "
+            "เริ่มจากเนื้อหาหน้านี้เลย ห้ามขึ้นต้นด้วย 'นี่คือคำตอบ' ห้ามอธิบายว่ากำลังจะเขียน ห้ามเกริ่นแบบ AI "
+            "ห้ามแทรกลิงก์/เชิงอรรถ/คำเตือนระบบ ใช้ชื่อและโครงที่ผู้ใช้ให้เท่านั้น ห้ามเปลี่ยนชื่อสำคัญ "
+            "ถ้าเป็นเนื้อหาเชิงข้อเท็จจริงและไม่แน่ใจให้ระบุว่า 'ยังไม่มีข้อมูลยืนยัน' แทนการเดา "
+            "ถ้าเป็นตำรา/หนังสือ/บทความ ต้องเขียนให้สอนผู้อ่านเข้าใจจริง เหมือนตำรามืออาชีพ มีบทนำย่อย แนวคิดหลัก เหตุผล ตัวอย่าง การประยุกต์ และสรุปเชิงปฏิบัติในเนื้อหา (ไม่ใช่หัวข้อรายการ)\n" % (min_chars_eff, min_paras)
             + ("สไตล์: %s\n" % _clip(style, 500) if style else "")
             + "หัวข้อหน้านี้: %s\nงานทั้งหมด: %s" % (_clip(title, 300), _clip(task, 3000))
         )
@@ -199,7 +241,7 @@ class OneShotTaskRunner:
         if not isinstance(res, dict) or not res.get("ok"):
             return "", 0, _clip(str(res.get("error")) if isinstance(res, dict) else "ensemble failed", 200)
         text = str(res.get("text") or "")
-        text, rounds = self._boost(messages, text, min_chars)
+        text, rounds = self._boost(messages, text, min_chars_eff, max_rounds=5 if book_mode else 4)
         return text, rounds, ""
 
     def _save(self, task, pages, document, path=None):
@@ -251,11 +293,10 @@ class OneShotTaskRunner:
             return {"ok": False, "error": "missing task"}
         if not _llm_ready():
             return {"ok": False, "error": "no AI keys configured in brain_ensemble"}
-        try:
-            pages = max(1, min(int(pages or 10), _MAX_PAGES))
-            min_chars = max(300, min(int(min_chars_per_page or _DEFAULT_MIN_CHARS), 10000))
-        except Exception:
+        pages, min_chars = _normalize_params(task, pages, min_chars_per_page, style)
+        if pages is None:
             return {"ok": False, "error": "invalid pages/min_chars_per_page"}
+        # Book/textbook/article tasks get a professional depth floor automatically.
 
         started = time.time()
         # resume support: if job already has partial pages, continue
@@ -295,7 +336,7 @@ class OneShotTaskRunner:
                              pages_done=resume_from, pages_total=pages,
                              task=_clip(task,400), min_chars_per_page=min_chars, saved_path=saved_path)
         if not titles:
-            titles = self._plan(task, pages, outline)
+            titles = self._plan(task, pages, outline, style)
         if job_id:
             self._update_job(job_id, titles=list(titles), pages_total=len(titles), saved_path=saved_path)
         for i, title in enumerate(titles, 1):
@@ -319,6 +360,7 @@ class OneShotTaskRunner:
                 "title": title,
                 "text": text,
                 "chars": len(text),
+                "paras": len(_paras(text)),
                 "boosted": rounds,
                 "ok": bool(text.strip()),
             }
@@ -336,9 +378,12 @@ class OneShotTaskRunner:
                                  saved_path=saved_path)
 
         # Repair pass: one extra continuation for any page that is too short.
+        book_mode = _is_book_task(task, style)
+        accept_ratio = 0.8 if book_mode else 0.6
+        min_accept = int(min_chars * accept_ratio)
         repaired = []
         for p in written:
-            if not p["ok"] or p["chars"] >= min_chars * 0.6:
+            if not p["ok"] or p["chars"] >= min_accept:
                 continue
             if job_id:
                 self._update_job(job_id, status="repairing", current_page=p["page"],
@@ -360,7 +405,7 @@ class OneShotTaskRunner:
             except Exception:
                 pass
 
-        complete = bool(written) and all(p["ok"] and p["chars"] >= min_chars * 0.6
+        complete = bool(written) and all(p["ok"] and p["chars"] >= min_accept
                                          for p in written) and not any(
             e["page"] in [p["page"] for p in written if not p["ok"]] for e in errors
         )
@@ -385,7 +430,7 @@ class OneShotTaskRunner:
             "document": document,
             "pages": [{
                 "page": p["page"], "title": p["title"], "chars": p["chars"],
-                "boosted": p["boosted"], "ok": p["ok"]
+                "paras": p.get("paras", 0), "boosted": p["boosted"], "ok": p["ok"]
             } for p in written],
         }
         with self.lock:
@@ -415,6 +460,9 @@ class OneShotTaskRunner:
             return {"ok": False, "error": "missing task"}
         if not _llm_ready():
             return {"ok": False, "error": "no AI keys configured in brain_ensemble"}
+        pages, min_chars = _normalize_params(task, pages, min_chars_per_page, style)
+        if pages is None:
+            return {"ok": False, "error": "invalid pages/min_chars_per_page"}
         job_id = uuid.uuid4().hex[:12]
         job = {
             "ok": True,
@@ -422,8 +470,8 @@ class OneShotTaskRunner:
             "status": "queued",
             "progress": 0.0,
             "task": _clip(task, 400),
-            "pages_requested": max(1, min(int(pages or 10), _MAX_PAGES)),
-            "min_chars_per_page": max(300, min(int(min_chars_per_page or _DEFAULT_MIN_CHARS), 10000)),
+            "pages_requested": pages,
+            "min_chars_per_page": min_chars,
             "outline": _clip(outline, 4000) if outline else None,
             "style": _clip(style, 1000) if style else None,
             "pages_done": 0,
@@ -438,7 +486,7 @@ class OneShotTaskRunner:
 
         def _worker():
             try:
-                self.run(task, pages, min_chars_per_page, outline, style, job_id=job_id)
+                self.run(task, pages, min_chars, outline, style, job_id=job_id)
             except Exception as e:
                 self._update_job(job_id, status="error", error=_clip(e, 300), progress=1.0)
 
@@ -454,7 +502,7 @@ class OneShotTaskRunner:
         # don't dump full page texts in status listing
         if "pages_data" in j:
             pd = j.get("pages_data") or []
-            j["pages_data"] = [{"page": p.get("page"), "title": p.get("title"), "chars": p.get("chars"), "ok": p.get("ok"), "boosted": p.get("boosted")} for p in pd if isinstance(p, dict)]
+            j["pages_data"] = [{"page": p.get("page"), "title": p.get("title"), "chars": p.get("chars"), "paras": p.get("paras", 0), "ok": p.get("ok"), "boosted": p.get("boosted")} for p in pd if isinstance(p, dict)]
         return j
 
     def job_status(self, job_id=None):
