@@ -1,15 +1,12 @@
 # เครื่องยนต์ความรู้ — เรียนรู้เพิ่มทุก รอบ
 
-ก่อน: 5 หัวข้อ / 12 ข้อเท็จจริง
-หลัง: 51 หัวข้อ / 216 ข้อเท็จจริง
+ก่อน: 7 หัวข้อ / 21 ข้อเท็จจริง
+หลัง: 51 หัวข้อ / 288 ข้อเท็จจริง
 
 | หัวข้อที่เรียนรู้ใหม่ | แหล่ง | facts |
 |---|---|---|
-| โครงสร้างประโยค | OpenAlex | 3 |
-| ย่อหน้า | OpenAlex | 3 |
-| บทความ | OpenAlex | 3 |
 | wave function | OpenAlex, arXiv | 6 |
-| operators | OpenAlex, arXiv | 6 |
+| operators | OpenAlex, Wikipedia, arXiv | 9 |
 | superposition | OpenAlex, arXiv | 6 |
 | Bell state | OpenAlex, arXiv | 6 |
 | nonlocality | OpenAlex, arXiv | 6 |
@@ -19,17 +16,20 @@
 | decoherence | OpenAlex, arXiv | 6 |
 | field quantization | OpenAlex, arXiv | 6 |
 | Feynman diagram | OpenAlex, arXiv | 6 |
-| renormalization | OpenAlex | 3 |
-| motion laws | OpenAlex | 3 |
-| momentum | OpenAlex | 3 |
-| energy | OpenAlex | 3 |
-| entropy | OpenAlex | 3 |
-| heat engine | OpenAlex | 3 |
-| laws of thermodynamics | OpenAlex | 3 |
-| Maxwell equations | OpenAlex | 3 |
-| fields | OpenAlex | 3 |
-| waves | OpenAlex | 3 |
-| refraction | OpenAlex | 3 |
+| renormalization | OpenAlex, arXiv | 6 |
+| motion laws | OpenAlex, arXiv | 6 |
+| momentum | OpenAlex, arXiv | 6 |
+| energy | OpenAlex, arXiv | 6 |
+| entropy | OpenAlex, arXiv | 6 |
+| heat engine | OpenAlex, arXiv | 6 |
+| laws of thermodynamics | OpenAlex, arXiv | 6 |
+| Maxwell equations | OpenAlex, arXiv | 6 |
+| fields | OpenAlex, arXiv | 6 |
+| waves | OpenAlex, arXiv | 6 |
+| refraction | OpenAlex, arXiv | 6 |
+| interference | OpenAlex, arXiv | 6 |
+| diffraction | OpenAlex, arXiv | 6 |
+| telescope | OpenAlex, arXiv | 6 |
 
 ความรู้ในสมอง Zyphere: 33 รายการ · รอบเติบโตที่ 1
 
