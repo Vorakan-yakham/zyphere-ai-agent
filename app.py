@@ -7032,6 +7032,87 @@ class Handler(SimpleHTTPRequestHandler):
             res = EVAL_HARNESS.run(include_llm=bool(body.get("include_llm")))
             self._send_json(200, res)
             return
+        if u.path == "/api/do":
+            # Universal command endpoint: tell Zyphere what to do in one call.
+            action = str(body.get("action") or body.get("mode") or "").strip().lower()
+            task = str(body.get("task") or body.get("prompt") or body.get("goal") or body.get("q") or body.get("query") or "").strip()
+            # explicit tool call
+            if body.get("tool") or action == "tool":
+                state = {"search": search_web, "reason": _zy_reason, "concept": _zy_concept,
+                      "research": (lambda q: _zy_research(q) if q else {"error": "no query"}),
+                      "evaluate": (lambda a: _zy_eval(a, body.get("criteria") or "overall quality")),
+                      "verify_claims": (lambda claims: (EVAL.verify_claims(claims) if EVAL else {"ok": False, "error": "unavailable"})),
+                      "eval_stats": (lambda: (EVAL.stats() if EVAL else {"ok": False, "error": "unavailable"})),
+                      "external_search": (lambda q, n=5, src=None: (EXT_KNOWLEDGE.search_all(q, n, src) if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"})),
+                      "knowledge_search": (lambda q, limit=10: (EXT_KNOWLEDGE.search_knowledge(q, limit) if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"})),
+                      "multi_agent": (lambda problem, context=None, use_llm=True, rounds=1, sources=None:
+                                      MULTI_AGENT.solve(problem, context, use_llm, rounds, sources)
+                                      if MULTI_AGENT else {"ok": False, "error": "unavailable"}),
+                      "advanced_reason": (lambda problem, evidence=None, depth="deep":
+                                          ADV_REASON.solve(problem, evidence, depth)
+                                          if ADV_REASON else {"ok": False, "error": "unavailable"}),
+                      "autonomous_think": (lambda focus=None, max_questions=None, use_llm=None,
+                                           sources=None, learn=None:
+                                           AUTO_MIND.cycle(focus, max_questions, use_llm, sources, learn)
+                                           if AUTO_MIND else {"ok": False, "error": "unavailable"}),
+                      "story": (lambda story=None, outline=None, min_words=1200:
+                                _zy_story(story, outline, min_words)),
+                      "task_run": (lambda task=None, pages=10, min_chars_per_page=1200,
+                                   outline=None, style=None:
+                                   ONE_SHOT.run(task, pages, min_chars_per_page, outline, style)
+                                   if ONE_SHOT else {"ok": False, "error": "unavailable"})}
+                res = TOOLS.run(str(body.get("tool") or ""), body.get("params") or {}, state) if TOOLS else {"ok": False, "error": "unavailable"}
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+            if action in ("search", "research", "web", "find"):
+                if not EXT_KNOWLEDGE:
+                    self._send_json(503, {"ok": False, "error": "external knowledge unavailable"})
+                    return
+                res = EXT_KNOWLEDGE.search_all(task, int(body.get("n") or 5), body.get("sources"))
+                self._send_json(200, res)
+                return
+            if action in ("learn", "self_learn", "autonomous", "think"):
+                if not AUTO_MIND:
+                    self._send_json(503, {"ok": False, "error": "autonomous mind unavailable"})
+                    return
+                res = AUTO_MIND.cycle(task or body.get("focus"), body.get("max_questions"),
+                                      body.get("use_llm"), body.get("sources"), body.get("learn"))
+                self._send_json(200, res)
+                return
+            if action in ("task", "long_task", "oneshot", "one_shot", "report"):
+                if not ONE_SHOT:
+                    self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                    return
+                bg = body.get("background", True)
+                if bg:
+                    res = ONE_SHOT.start(task, body.get("pages") or 10, body.get("min_chars_per_page") or 1200,
+                                         body.get("outline"), body.get("style"))
+                    self._send_json(202 if res.get("ok") else 400, res)
+                else:
+                    res = ONE_SHOT.run(task, body.get("pages") or 10, body.get("min_chars_per_page") or 1200,
+                                       body.get("outline"), body.get("style"))
+                    self._send_json(200 if res.get("ok") else 400, res)
+                return
+            if action in ("story", "tale"):
+                res = _zy_story(task, body.get("outline"), body.get("min_words") or 1200)
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+            # default: solve via multi-agent (can research online + reason)
+            if not task:
+                self._send_json(400, {"ok": False, "error": "missing task/prompt/query"})
+                return
+            if MULTI_AGENT:
+                res = MULTI_AGENT.solve(task, body.get("context"), body.get("use_llm", False),
+                                        int(body.get("rounds") or 1),
+                                        body.get("sources") or ["web","knowledge","repo","academic","wikipedia"])
+                self._send_json(200, res)
+                return
+            if ADV_REASON:
+                res = ADV_REASON.solve(task, body.get("evidence"), str(body.get("depth") or "deep"))
+                self._send_json(200, res)
+                return
+            self._send_json(503, {"ok": False, "error": "no solver available"})
+            return
         if u.path == "/api/task/status":
             self._send_json(200, ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"})
             return
