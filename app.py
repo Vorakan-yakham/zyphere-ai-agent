@@ -324,6 +324,11 @@ try:
 except Exception:
     ONE_SHOT = None
 try:
+    from eval_harness import EvalHarness
+    EVAL_HARNESS = EvalHarness()
+except Exception:
+    EVAL_HARNESS = None
+try:
     from intent import IntentRouter
     INTENT = IntentRouter()
 except Exception:
@@ -7016,21 +7021,58 @@ class Handler(SimpleHTTPRequestHandler):
             )
             self._send_json(200 if res.get("ok") else 400, res)
             return
+        if u.path == "/api/eval/status":
+            self._send_json(200, EVAL_HARNESS.status() if EVAL_HARNESS else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/eval/run":
+            if not EVAL_HARNESS:
+                self._send_json(503, {"ok": False, "error": "eval harness unavailable"})
+                return
+            res = EVAL_HARNESS.run(include_llm=bool(body.get("include_llm")))
+            self._send_json(200, res)
+            return
         if u.path == "/api/task/status":
             self._send_json(200, ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/task/jobs":
+            self._send_json(200, ONE_SHOT.job_status() if ONE_SHOT else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/task/job":
+            if not ONE_SHOT:
+                self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                return
+            jid = str(body.get("job_id") or body.get("id") or "").strip()
+            if body.get("result"):
+                res = ONE_SHOT.job_result(jid)
+            else:
+                res = ONE_SHOT.job_status(jid)
+            self._send_json(200 if res.get("ok") else 404, res)
             return
         if u.path == "/api/task/run":
             if not ONE_SHOT:
                 self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
                 return
-            res = ONE_SHOT.run(
-                body.get("task") or body.get("goal") or body.get("prompt") or "",
-                body.get("pages") or 10,
-                body.get("min_chars_per_page") or 1200,
-                body.get("outline"),
-                body.get("style"),
-            )
-            self._send_json(200 if res.get("ok") else (503 if "no AI keys" in str(res.get("error")) else 400), res)
+            background = body.get("background")
+            if background is None:
+                background = True
+            if bool(background):
+                res = ONE_SHOT.start(
+                    body.get("task") or body.get("goal") or body.get("prompt") or "",
+                    body.get("pages") or 10,
+                    body.get("min_chars_per_page") or 1200,
+                    body.get("outline"),
+                    body.get("style"),
+                )
+                self._send_json(202 if res.get("ok") else (503 if "no AI keys" in str(res.get("error")) else 400), res)
+            else:
+                res = ONE_SHOT.run(
+                    body.get("task") or body.get("goal") or body.get("prompt") or "",
+                    body.get("pages") or 10,
+                    body.get("min_chars_per_page") or 1200,
+                    body.get("outline"),
+                    body.get("style"),
+                )
+                self._send_json(200 if res.get("ok") else (503 if "no AI keys" in str(res.get("error")) else 400), res)
             return
         if u.path == "/api/autonomous/cycle":
             try:
