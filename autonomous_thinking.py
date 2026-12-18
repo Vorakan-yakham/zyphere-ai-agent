@@ -67,10 +67,10 @@ class AutonomousMind:
         self.enabled = _env_bool("AUTONOMOUS_THINKING", True)
         self.use_llm = _env_bool("AUTONOMOUS_USE_LLM", False) if use_llm is None else bool(use_llm)
         raw_sources = sources if sources is not None else [
-            s.strip() for s in os.environ.get("AUTONOMOUS_SOURCES", "knowledge,repo").split(",")
+            s.strip() for s in os.environ.get("AUTONOMOUS_SOURCES", "knowledge,repo,web,academic,wikipedia").split(",")
             if s.strip()
         ]
-        self.sources = list(raw_sources or ["knowledge", "repo"])
+        self.sources = list(raw_sources or ["knowledge", "repo", "web", "academic", "wikipedia"])
         self.interval = max(30, int(interval or os.environ.get("AUTONOMOUS_INTERVAL_SEC", "900") or 900))
         self.initial_delay = max(0, int(initial_delay if initial_delay is not None
                                         else os.environ.get("AUTONOMOUS_INITIAL_DELAY_SEC", "0") or 0))
