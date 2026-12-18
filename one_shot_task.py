@@ -15,6 +15,7 @@ Design rules:
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import threading
@@ -56,11 +57,67 @@ def _llm_ready():
 class OneShotTaskRunner:
     """Drive a single instruction from first page to last page."""
 
-    def __init__(self):
+    def __init__(self, state_path=None):
         self.last = None
         self.history = deque(maxlen=20)
         self.jobs = {}
         self.lock = threading.Lock()
+        base = os.path.join(os.getcwd(), "data")
+        self.state_path = state_path or os.path.join(base, "one_shot_jobs.json")
+        self._load_state()
+
+    # ---------- persistence ----------
+
+    def _load_state(self):
+        try:
+            if not os.path.exists(self.state_path):
+                return
+            with open(self.state_path, "r", encoding="utf-8") as f:
+                data = json.load(f) or {}
+            jobs = data.get("jobs") or {}
+            if isinstance(jobs, dict):
+                # interrupted jobs from previous process are marked paused
+                for jid, job in jobs.items():
+                    if isinstance(job, dict) and job.get("status") in ("queued", "planning", "writing", "repairing"):
+                        job["status"] = "paused"
+                        job["error"] = (job.get("error") or "") or "interrupted_before_restart"
+                        job["updated_at"] = int(time.time())
+                self.jobs = jobs
+            hist = data.get("history") or []
+            if isinstance(hist, list):
+                self.history = deque(hist[-20:], maxlen=20)
+            last = data.get("last")
+            if isinstance(last, dict):
+                self.last = last
+        except Exception:
+            pass
+
+    def _save_state(self):
+        try:
+            os.makedirs(os.path.dirname(self.state_path), exist_ok=True)
+            with self.lock:
+                jobs = {}
+                for jid, job in self.jobs.items():
+                    if not isinstance(job, dict):
+                        continue
+                    j = dict(job)
+                    # keep persisted state small
+                    res = j.get("result")
+                    if isinstance(res, dict):
+                        j["result"] = {k: v for k, v in res.items() if k != "document"}
+                    jobs[jid] = j
+                data = {
+                    "jobs": jobs,
+                    "history": list(self.history)[-20:],
+                    "last": ({k: v for k, v in self.last.items() if k != "document"} if isinstance(self.last, dict) else None),
+                    "updated_at": int(time.time()),
+                }
+            tmp = self.state_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, self.state_path)
+        except Exception:
+            pass
 
     # ---------- internals ----------
 
@@ -170,6 +227,20 @@ class OneShotTaskRunner:
                 return
             job.update(fields)
             job["updated_at"] = int(time.time())
+        self._save_state()
+
+    def cancel(self, job_id):
+        with self.lock:
+            job = self.jobs.get(str(job_id))
+            if not job:
+                return {"ok": False, "error": "job not found"}
+            if job.get("status") in ("done", "done_with_issues", "error", "cancelled"):
+                return {"ok": True, "job_id": str(job_id), "status": job.get("status"), "already": True}
+            job["cancel_requested"] = True
+            job["status"] = "cancelling"
+            job["updated_at"] = int(time.time())
+        self._save_state()
+        return {"ok": True, "job_id": str(job_id), "status": "cancelling"}
 
     # ---------- public API ----------
 
@@ -188,11 +259,19 @@ class OneShotTaskRunner:
 
         started = time.time()
         if job_id:
-            self._update_job(job_id, status="planning", progress=0.02, pages_done=0, pages_total=pages)
+            self._update_job(job_id, status="planning", progress=0.02, pages_done=0, pages_total=pages,
+                             task=_clip(task,400), min_chars_per_page=min_chars)
         titles = self._plan(task, pages, outline)
         written = []
         errors = []
         for i, title in enumerate(titles, 1):
+            # cooperative cancel
+            if job_id:
+                with self.lock:
+                    j = self.jobs.get(job_id) or {}
+                    if j.get("cancel_requested"):
+                        self._update_job(job_id, status="cancelled", progress=1.0, cancelled_at=int(time.time()))
+                        return {"ok": False, "cancelled": True, "job_id": job_id, "pages_done": len(written)}
             if job_id:
                 self._update_job(job_id, status="writing", current_page=i, current_title=_clip(title, 120),
                                  progress=round(0.05 + (0.8 * (i - 1) / max(1, pages)), 3))
@@ -282,6 +361,7 @@ class OneShotTaskRunner:
                     "result": result,
                     "updated_at": int(time.time()),
                 })
+        self._save_state()
         return result
 
     def start(self, task, pages=10, min_chars_per_page=_DEFAULT_MIN_CHARS,
@@ -307,6 +387,7 @@ class OneShotTaskRunner:
         }
         with self.lock:
             self.jobs[job_id] = job
+        self._save_state()
 
         def _worker():
             try:
