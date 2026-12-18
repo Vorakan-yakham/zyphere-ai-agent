@@ -278,6 +278,170 @@ ul,ol{padding-left:26px;margin:0 0 18px}li{margin:7px 0}
 """
 
 
+def typeset_document(md, title=None, with_audio=True):
+    """Typeset ANY generated manuscript into a readable book/article layout.
+
+    Accepts the one-shot runner format (`# title`, `## หน้า N — ...`) as well as
+    normal `## บทที่ N ...` markdown. No external calls, no fabricated facts.
+    """
+    text = str(md or "")
+    lines = text.splitlines()
+    doc_title = str(title or "").strip()
+    chapters, intro = [], []
+    cur = None
+    chap_re = re.compile(r"^##\s*(?:หน้า|บทที่)\s*(\d+)?\s*(?:[—\-–:]\s*)?(.*)$", re.I)
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("# ") and not s.startswith("## "):
+            if not doc_title:
+                doc_title = s[2:].strip()
+        elif chap_re.match(s):
+            m = chap_re.match(s)
+            num = m.group(1) or str(len(chapters) + 1)
+            name = (m.group(2) or "").strip() or ("หน้า " + num)
+            cur = {"num": num, "name": name, "lines": []}
+            chapters.append(cur)
+        elif s.startswith("## "):
+            cur = None
+            intro.append("### " + s[3:].strip())
+        elif s == "---":
+            continue
+        elif cur is not None:
+            cur["lines"].append(ln)
+        else:
+            intro.append(ln)
+
+    if not chapters:
+        chapters = [{"num": "1", "name": "เนื้อหา", "lines": lines[:]}]
+        intro = []
+
+    doc_title = doc_title or "เอกสาร Zyphere"
+    pages, acc = [], 1
+    for ch in chapters:
+        pages.append(acc)
+        acc += max(1, len("\n".join(ch["lines"])) // 900)
+
+    toc = "\n".join(
+        '<li><a href="#ch-%s"><span class="n">%s</span><span class="t">%s</span>'
+        '<span class="dots"></span><span class="p">%d</span></a></li>' %
+        (_slug(ch["num"]), ch["num"], inline(ch["name"]), pages[i])
+        for i, ch in enumerate(chapters)
+    )
+    chap_html = "\n".join(
+        '<section class="chapter" id="ch-%s"><div class="kicker">หน้า %s · ZYPHERE READER</div>'
+        '<h2>%s</h2><div class="rule"></div>%s'
+        '<div class="folio">ZYPHERE READER · %s · %d</div></section>' %
+        (_slug(ch["num"]), ch["num"], inline(ch["name"]),
+         render_blocks(ch["lines"]), inline(doc_title), pages[i])
+        for i, ch in enumerate(chapters)
+    )
+    intro_html = (render_blocks(intro) + "\n") if any(x.strip() for x in intro) else ""
+    toolbar = (
+        '<div class="bar"><button onclick="speakAll()" id="spkBtn">อ่านออกเสียง</button>'
+        '<button onclick="stopAll()">หยุด</button>'
+        '<button onclick="bump(-1)">A-</button><button onclick="bump(1)">A+</button>'
+        '<button onclick="document.body.classList.toggle(\'night\')">กลางคืน</button>'
+        '<button onclick="window.print()">พิมพ์ / PDF</button>'
+        '<span id="ttsState">พร้อมอ่าน</span></div>'
+    ) if with_audio else ""
+    return (DOC_HTML
+            .replace("{{TITLE}}", inline(doc_title))
+            .replace("{{COUNT}}", str(len(chapters)))
+            .replace("{{YEAR}}", time.strftime("%Y"))
+            .replace("{{TOC}}", toc)
+            .replace("{{INTRO}}", intro_html)
+            .replace("{{CHAPTERS}}", chap_html)
+            .replace("{{TOOLBAR}}", toolbar))
+
+
+def _slug(v):
+    return re.sub(r"[^\w-]+", "_", str(v or ""), flags=re.UNICODE).strip("_") or "ch"
+
+
+DOC_HTML = """<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}} — Zyphere Reader</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#fffdf7;--ink:#182b33;--acc:#0e7490;--line:#d7e5e9;--body:17px}
+*{box-sizing:border-box}
+body{margin:0;background:#e9eef0;color:var(--ink);font-family:'Noto Serif Thai',serif;
+ line-height:1.75;font-size:var(--body)}
+body.night{--paper:#111c22;--ink:#e6f0f2;--acc:#67e8f9;--line:#2a414b;background:#0b1216}
+.bar{position:sticky;top:0;z-index:20;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+ padding:10px 14px;background:rgba(8,32,46,.95);color:#fff;
+ font:600 13px 'Noto Sans Thai',sans-serif}
+.bar button{background:#0e7490;color:#fff;border:0;border-radius:8px;padding:7px 12px;
+ font:600 13px 'Noto Sans Thai',sans-serif;cursor:pointer}
+.bar button:hover{background:#0891b2}
+.bar #ttsState{margin-left:auto;opacity:.85;font-weight:400}
+.sheet{max-width:760px;margin:28px auto;padding:56px 68px 64px;background:var(--paper);
+ box-shadow:0 12px 40px rgba(20,40,50,.14);position:relative;min-height:900px}
+h1{font:700 38px 'Noto Sans Thai',sans-serif;color:var(--acc);margin:0 0 6px;line-height:1.35}
+h2{font:700 30px 'Noto Sans Thai',sans-serif;color:var(--acc);margin:0 0 4px}
+h3{font:700 19px 'Noto Sans Thai',sans-serif;color:#115066;margin:26px 0 8px}
+.sub{color:#6d818b;font:400 14px 'Noto Sans Thai',sans-serif;margin-bottom:24px}
+.rule{height:3px;width:72px;background:var(--acc);margin:14px 0 26px}
+p{margin:0 0 15px;text-align:justify;max-width:68ch}
+p.speaking{background:rgba(14,116,144,.12);border-left:3px solid var(--acc);
+ padding-left:10px;border-radius:4px;transition:.2s}
+.toc{margin:30px 0 44px}
+.toc ol{list-style:none;padding:0;margin:0}
+.toc li{margin:9px 0;font-size:15px}
+.toc a{display:flex;gap:10px;align-items:baseline;color:inherit;text-decoration:none}
+.toc a:hover .t{text-decoration:underline;color:var(--acc)}
+.toc .n{font:700 12px 'Noto Sans Thai',sans-serif;color:var(--acc);min-width:26px}
+.toc .dots{flex:1;border-bottom:1px dotted #9fb8c0;transform:translateY(-4px)}
+.toc .p{font:600 12px 'Noto Sans Thai',sans-serif;color:#71868f;min-width:20px;text-align:right}
+.chapter{margin:0 0 54px;page-break-before:always}
+.kicker{font:700 11px 'Noto Sans Thai',sans-serif;letter-spacing:3px;color:var(--acc)}
+.folio{border-top:1px solid var(--line);margin-top:34px;padding-top:10px;text-align:center;
+ font:400 11px 'Noto Sans Thai',sans-serif;color:#8498a0;letter-spacing:1px}
+.note{text-align:center;color:#71868f;font:400 13px 'Noto Sans Thai',sans-serif}
+code{background:rgba(14,116,144,.1);padding:1px 5px;border-radius:4px}
+@media print{.bar{display:none}body{background:#fff}.sheet{box-shadow:none;margin:0;padding:0;max-width:none}}
+@media(max-width:640px){.sheet{padding:30px 22px}h1{font-size:28px}h2{font-size:24px}}
+</style></head><body>
+{{TOOLBAR}}
+<main class="sheet">
+<header><h1>{{TITLE}}</h1><div class="sub">ZYPHERE READER · {{COUNT}} บท · {{YEAR}}</div></header>
+<nav class="toc"><h2>สารบัญ</h2><ol>{{TOC}}</ol></nav>
+{{INTRO}}
+{{CHAPTERS}}
+<p class="note">อ่านออกเสียงด้วยเสียงในเครื่อง (Web Speech) — ถ้าเบราว์เซอร์ไม่มีเสียงภาษาไทย ให้เลือก “เสียงในเครื่อง” ในตั้งค่า Zyphere</p>
+</main>
+<script>
+let spBtn=null,activeP=null;
+function voices(){try{return speechSynthesis.getVoices()||[]}catch(e){return[]}}
+function thVoice(){const v=voices();return v.find(x=>/th[-_]?TH/i.test(x.lang)||/thai/i.test(x.name))||v.find(x=>/^th/i.test(x.lang))||null}
+function mark(p){if(activeP)activeP.classList.remove('speaking');activeP=p;if(p){p.classList.add('speaking');p.scrollIntoView({block:'center',behavior:'smooth'})}}
+function state(t){try{document.getElementById('ttsState').textContent=t}catch(e){}}
+function speakAll(){
+ if(!('speechSynthesis' in window)){state('เบราว์เซอร์นี้ไม่รองรับเสียงพูด');return}
+ if(speechSynthesis.speaking){stopAll();return}
+ const ps=[...document.querySelectorAll('.chapter p')].filter(p=>p.textContent.trim());
+ if(!ps.length){state('ไม่มีข้อความให้อ่าน');return}
+ spBtn=document.getElementById('spkBtn');if(spBtn)spBtn.textContent='กำลังอ่าน...';
+ state('กำลังอ่าน 1/'+ps.length);
+ let i=0;
+ const next=()=>{
+  if(i>=ps.length){mark(null);state('อ่านจบแล้ว');if(spBtn)spBtn.textContent='อ่านออกเสียง';return}
+  const p=ps[i++];mark(p);state('กำลังอ่าน '+i+'/'+ps.length);
+  const u=new SpeechSynthesisUtterance(p.textContent.trim());
+  const v=thVoice();if(v)u.voice=v;u.lang=(v&&v.lang)||'th-TH';u.rate=1.0;u.pitch=1;
+  u.onend=()=>next();u.onerror=()=>next();
+  try{speechSynthesis.speak(u)}catch(e){next()}
+ };
+ next();
+}
+function stopAll(){try{speechSynthesis.cancel()}catch(e){}mark(null);state('หยุดแล้ว');if(spBtn)spBtn.textContent='อ่านออกเสียง'}
+function bump(d){const r=document.documentElement;const cur=parseFloat(getComputedStyle(r).getPropertyValue('--body'))||17;
+ r.style.setProperty('--body',Math.max(13,Math.min(24,cur+d))+'px')}
+try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+</script></body></html>
+"""
+
+
 def run(apply=True):
     import sample_publisher as SP
     rec = SP.run(apply=apply)
