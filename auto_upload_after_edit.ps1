@@ -11,6 +11,8 @@ param(
     "autonomous_thinking.py",
     "AUTONOMOUS_THINKING.md",
     "STORY_MODE.md",
+    "one_shot_task.py",
+    "ONE_SHOT_TASK.md",
     "auto_upload_after_edit.ps1",
     "upload_patched_to_github.ps1"
   ),
