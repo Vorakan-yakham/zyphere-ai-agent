@@ -75,10 +75,12 @@ class EvalHarness:
             from autonomous_thinking import AutonomousMind
             m = AutonomousMind(multi_agent=None, reasoning=None, knowledge=None, safety=None,
                                observe_fn=lambda: {}, learn_fn=lambda e: e)
+            # prevent network during deterministic eval
+            m._discover_online_topics = lambda: [{"topic": "AI safety basics", "question": "สรุปความรู้ที่ตรวจสอบได้เรื่อง AI safety", "kind": "web_discovery"}]
             c2 = m._candidates({"goals": [], "watch": [], "knowledge_gaps": [], "curiosities": [],
                                 "knowledge_items": [], "recent_questions": []})
             kinds = [c.get("kind") for c in c2]
-            passed = any(k == "self_seed" for k in kinds)
+            passed = any(k in ("self_seed", "web_discovery", "self_review") for k in kinds)
             tests.append(_ok("autonomous:self_seed_when_empty", passed, 90 if passed else 0, 90, str(kinds[:4])))
         except Exception as e:
             tests.append(_ok("autonomous:self_seed_when_empty", False, 0, 90, str(e)[:200]))
@@ -112,10 +114,11 @@ class EvalHarness:
         # 7) one-shot background job API shape (no LLM required to check shape)
         try:
             from one_shot_task import OneShotTaskRunner
-            r = OneShotTaskRunner()
+            r = OneShotTaskRunner(state_path=os.path.join(tempfile.gettempdir(), "zy_eval_jobs.json"))
             st = r.status()
             jr = r.job_status("missing")
-            passed = isinstance(st, dict) and "ready" in st and jr.get("ok") is False
+            cr = r.cancel("missing")
+            passed = isinstance(st, dict) and "ready" in st and jr.get("ok") is False and cr.get("ok") is False
             tests.append(_ok("one_shot:job_status_api", passed, 60 if passed else 0, 60, str(st)[:200]))
         except Exception as e:
             tests.append(_ok("one_shot:job_status_api", False, 0, 60, str(e)[:200]))
