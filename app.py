@@ -4345,6 +4345,17 @@ _STORY_RE = re.compile(
     r"(นิทาน|เรื่องเล่า|เล่าให้ฟัง|เล่าเรื่อง|เล่านิทาน|แต่งเรื่อง|story|tell\s+(me\s+)?a\s+story)",
     re.IGNORECASE,
 )
+_LONGFORM_RE = re.compile(
+    r"(เขียนบทความ|บทความ|เขียนตำรา|ตำรา|เขียนหนังสือ|หนังสือ|เขียนคู่มือ|คู่มือ|"
+    r"เขียนคอร์ส|หลักสูตร|บทเรียน|เรียงความ|รายงานเชิงลึก|สรุปเชิงลึก|"
+    r"whitepaper|e-?book|ebook|textbook|manual|guide|article|long[- ]?form|"
+    r"detailed\s+report|เขียนแบบมืออาชีพ)",
+    re.IGNORECASE,
+)
+_WRITE_INTENT_RE = re.compile(
+    r"(เขียน|จัดทำ|แต่ง|เรียบเรียง|ผลิต|write|draft|author|compose)",
+    re.IGNORECASE,
+)
 
 
 def _story_directive(text, min_words=1200):
@@ -4358,7 +4369,7 @@ def _story_directive(text, min_words=1200):
     if not _STORY_RE.search(s):
         return ""
     try:
-        n = max(400, min(int(min_words or 1200), 6000))
+        n = max(400, min(int(min_words or 1200), 8000))
     except Exception:
         n = 1200
     return (
@@ -4370,7 +4381,7 @@ def _story_directive(text, min_words=1200):
         "1) ฉากเปิด: บรรยายสถานที่ เวลา สภาพอากาศ กลิ่น เสียง แสง ให้ได้อย่างน้อย 4 ประสาทสัมผัส\n"
         "2) แนะนำตัวละครผ่านการกระทำ ไม่ใช่แค่เรียงรายชื่อ และใช้ชื่อที่ผู้ใช้ระบุเท่านั้น\n"
         "3) ความต้องการ + ความกลัว/อุปสรรคของตัวเอก: อธิบายให้เห็นภาพว่าสำคัญอย่างไร ยากตรงไหน\n"
-        "4) ความตึงเครียด: ต้องมีจังหวะเกือบพลาด/เกือบล้ม/ลังเล อย่างน้อย 3 จังหวะย่อย\n"
+        "4) ความตึงเครียด: ต้องมีจังหวะเกือบพลาด/เกือบล้ม/ลังเล อย่างน้อย 3 จังหวะย่อย และแต่ละจังหวะต้องขยายรายละเอียด\n"
         "5) บทสนทนาที่ผู้ใช้เขียนมาให้ใส่คำต่อคำ ห้ามเปลี่ยน และเพิ่มบทสนทนาสั้น ๆ ของตัวละครอื่นเพื่อให้มีชีวิต\n"
         "6) ทางออก: เขียนเป็นขั้นตอนที่เห็นภาพชัดเจน ทีละการกระทำ ไม่ใช่สรุปรวม ๆ\n"
         "7) ตอนจบ: ตัวเอกได้สิ่งที่ตั้งใจ มีเสียง/กลิ่น/แสง/ความรู้สึก และมีบทเรียนเป็นย่อหน้าอบอุ่น ไม่ใช่รายการข้อ\n"
@@ -4378,6 +4389,83 @@ def _story_directive(text, min_words=1200):
         "ห้ามแทรกคำเตือน/เชิงอรรถ/ลิงก์/อุปมาทางวิทยาศาสตร์ ห้ามตัดสั้นเพื่อประหยัด token\n"
         "9) ใช้โทน 'ครับ/ค่ะ' ตามผู้ใช้ สรรพนามชัดเจน ผลลัพธ์ต้องเป็นตัวนิทานเท่านั้น"
     )
+
+
+_LONGFORM_CONTINUE = (
+    "ต่อจากประโยคสุดท้ายที่เขียนไปเลย เขียนต่อจนบทนี้สมบูรณ์ "
+    "ห้ามสรุปซ้ำ ห้ามขึ้นต้นใหม่ ห้ามพูดว่า 'จบแล้ว' หรือ 'ขอสรุปสั้น ๆ' "
+    "ให้เขียน prose ต่อเนื่องอีกอย่างน้อย 1,200 ตัวอักษร / 6 ย่อหน้า "
+    "เพิ่มเหตุผล ตัวอย่างจริง ขั้นตอน ปัญหาที่พบบ่อย ข้อควรระวัง กรณีศึกษา "
+    "และบทเรียนเชิงปฏิบัติ ด้วยน้ำเสียงนักเขียนมืออาชีพที่สอนผู้อ่านให้เข้าใจจริง"
+)
+
+
+def _longform_directive(text, min_chars=8000):
+    """Hard directive for professional articles/books/manuals (not outlines).
+
+    Keeps the user's topic/structure as the skeleton and forbids short answers,
+    bullet-only replies, meta commentary and fake claims.
+    """
+    s = str(text or "")
+    if not _LONGFORM_RE.search(s):
+        return ""
+    try:
+        n = max(3000, min(int(min_chars or 8000), 40000))
+    except Exception:
+        n = 8000
+    return (
+        "[MODE: PROFESSIONAL LONGFORM WRITING — THAI AUTHOR, HARD REQUIREMENT]\n"
+        "ผู้ใช้ขอให้เขียนบทความ/ตำรา/หนังสือ/คู่มือ: ผลลัพธ์ต้องเป็นต้นฉบับที่เขียนจบในครั้งเดียว "
+        "ห้ามตอบเป็นโครงร่าง ห้ามสรุปสั้น ๆ ห้ามตอบแค่คำแนะนำว่าจะเขียนอย่างไร "
+        "ห้ามใช้ bullet/list/tabular เว้นแต่ผู้ใช้ขอเป็นข้อชัดเจน "
+        "ให้เขียนเป็น prose ต่อเนื่องอย่างน้อย %s ตัวอักษร หรือ 25 ย่อหน้าขึ้นไป จนเนื้อหาสมบูรณ์\n" % format(n, ",")
+        + "กฎสำหรับงานเขียนมืออาชีพ (ใช้หัวข้อ/โครงที่ผู้ใช้ให้เป็นกระดูก ห้ามเปลี่ยนชื่อหรือประเด็นหลัก):\n"
+        "1) เปิดด้วยปัญหา/คำถามที่ผู้อ่านอยากรู้ และบอกว่าบทนี้จะพาเขาไปถึงไหน — อย่าเกริ่นว่า 'ผมจะเขียน...'\n"
+        "2) อธิบายแนวคิดหลักให้เข้าใจจริง: นิยาม ความสำคัญ ที่มา และบริบท ด้วยภาษาไทยสุภาพชัดเจน\n"
+        "3) แต่ละแนวคิดต้องมีเหตุผล + ตัวอย่างจริง + การประยุกต์-use case ไม่ใช่แค่ชื่อหัวข้อ\n"
+        "4) เขียนเป็นขั้นตอน/กระบวนการเมื่อเหมาะสม ทีละขั้นตอนและมีหลักการตัดสินใจ ไม่ใช่สรุปรวม ๆ\n"
+        "5) ใส่ข้อผิดพลาดที่พบบ่อย ข้อควรระวัง เงื่อนไขที่ใช้ไม่ได้ และวิธีตรวจสอบผล\n"
+        "6) ถ้าเป็นตำรา/คู่มือ ต้องมีจังหวะสอน: ตั้งคำถาม → อธิบาย → ตัวอย่าง → แบบฝึกหัด/การนำไปใช้ → สรุปเชิงปฏิบัติ\n"
+        "7) ห้ามแต่งตัวเลข/แหล่งอ้างอิง/ข้อเท็จจริงที่ไม่มีข้อมูลยืนยัน ให้เขียนว่า 'ยังไม่มีข้อมูลยืนยัน' แทนการเดา\n"
+        "8) ห้ามแทรกคำเตือนระบบ ลิงก์ เชิงอรรถ คำอธิบายว่าเป็น AI หรือข้อความ 'ขอสรุปสั้น ๆ' ห้ามตัดสั้นเพื่อประหยัด token\n"
+        "9) ขึ้นต้นด้วยเนื้อหาหน้านี้เลย ใช้สำนวนนักเขียน/ผู้เชี่ยวชาญ มีจังหวะอ่านไหล ผลลัพธ์ต้องเป็นตัวบทความ/ตำราที่อ่านได้จริงเท่านั้น"
+    )
+
+
+def _longform_long_enough(text, min_chars=8000):
+    """Check long-form output by characters and real paragraphs (Thai-safe)."""
+    t = str(text or "")
+    paras = [p for p in re.split(r"\n\s*\n", t) if p.strip()]
+    return len(t) >= max(3000, int(min_chars or 8000)) and len(paras) >= 16
+
+
+def _longform_boost(messages, res, min_chars=8000, max_rounds=4):
+    """Force continuations when the model stops a long article/book early."""
+    if not isinstance(res, dict) or not res.get("ok"):
+        return res
+    t = str(res.get("text") or "")
+    if _longform_long_enough(t, min_chars):
+        return res
+    msgs = list(messages)
+    for _ in range(max_rounds):
+        msgs.append({"role": "assistant", "content": _clip(t, 5000)})
+        msgs.append({"role": "user", "content": _LONGFORM_CONTINUE})
+        try:
+            from brain_ensemble import ensemble
+            more = ensemble(msgs)
+        except Exception:
+            break
+        if not isinstance(more, dict) or not more.get("ok"):
+            break
+        add = str(more.get("text") or "").strip()
+        if not add or add in t or len(add) < 120:
+            break
+        t = t.rstrip() + "\n\n" + add
+        res["text"] = t
+        if _longform_long_enough(t, min_chars):
+            break
+    res["longform_boosted"] = True
+    return res
 
 
 _STORY_CONTINUE = (
@@ -7186,6 +7274,35 @@ class Handler(SimpleHTTPRequestHandler):
                 res = _zy_story(task, body.get("outline"), body.get("min_words") or 1200)
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
+            # Professional long-form writing: route to the multi-page runner so
+            # a book/article request produces a complete manuscript, not a note.
+            wants_longform = action in ("write", "article", "book", "longform", "long_form", "manual", "guide")
+            implicit_longform = (
+                bool(task)
+                and _LONGFORM_RE.search(task)
+                and bool(_WRITE_INTENT_RE.search(task))
+            )
+            if wants_longform or implicit_longform:
+                if not ONE_SHOT:
+                    self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                    return
+                try:
+                    pages = max(1, min(int(body.get("pages") or 10), 100))
+                    min_chars = max(300, min(int(body.get("min_chars_per_page") or 1800), 10000))
+                except Exception:
+                    self._send_json(400, {"ok": False, "error": "invalid pages/min_chars_per_page"})
+                    return
+                if not body.get("pages") and _LONGFORM_RE.search(task):
+                    pages = max(pages, 6)
+                style = body.get("style") or "professional-longform-author-thai"
+                bg = body.get("background", True)
+                if bg:
+                    res = ONE_SHOT.start(task, pages, min_chars, body.get("outline"), style)
+                    self._send_json(202 if res.get("ok") else (503 if "no AI keys" in str(res.get("error")) else 400), res)
+                else:
+                    res = ONE_SHOT.run(task, pages, min_chars, body.get("outline"), style)
+                    self._send_json(200 if res.get("ok") else (503 if "no AI keys" in str(res.get("error")) else 400), res)
+                return
             # default: solve via multi-agent (can research online + reason)
             if not task:
                 self._send_json(400, {"ok": False, "error": "missing task/prompt/query"})
@@ -7683,20 +7800,24 @@ class Handler(SimpleHTTPRequestHandler):
                     sys_p = (fresh + "\n\n" + sys_p)[:7000]
             except Exception:
                 pass
-            # Story mode: a detected story request gets a HARD long-story
-            # directive at the very front (survives RAG/feedback/live-context).
+            # Story/longform modes: detected requests get a HARD directive at
+            # the very front (survives RAG/feedback/live-context injection).
             story_mode = _story_directive(last_text)
-            if story_mode:
-                sys_p = (story_mode + "\n\n" + sys_p)[:7000]
+            longform_mode = _longform_directive(last_text, 8000)
+            modes = [m for m in (story_mode, longform_mode) if m]
+            if modes:
+                sys_p = ("\n\n".join(modes) + "\n\n" + sys_p)[:7000]
             if sys_p:
                 clean.insert(0, {"role": "system", "content": sys_p[:7000]})
             try:
                 from brain_ensemble import ensemble
                 res = ensemble(clean)
-                # A single model call can still stop early. In story mode we
-                # keep asking it to continue until the tale is actually long.
+                # A single model call can still stop early. Keep asking it to
+                # continue until the requested piece is actually long.
                 if story_mode:
                     res = _story_boost(clean, res, 1200)
+                elif longform_mode:
+                    res = _longform_boost(clean, res, 8000, max_rounds=4)
             except Exception as e:
                 res = {"ok": False, "error": _clip(str(e), 200)}
             if not res.get("ok"):
