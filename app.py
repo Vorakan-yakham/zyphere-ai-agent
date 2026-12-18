@@ -311,10 +311,40 @@ try:
             obs["recent_questions"] = []
         return obs
 
+    def _zy_autonomous_learn(entry):
+        # Persist only verified/useful autonomous learnings with provenance.
+        if not isinstance(entry, dict):
+            return None
+        conf = entry.get("confidence")
+        try:
+            conf_v = float(conf) if conf is not None else 0.0
+        except Exception:
+            conf_v = 0.0
+        evidence = entry.get("evidence") or []
+        if conf_v < 0.45 and len(evidence) < 1:
+            return {"ok": False, "skipped": "low_confidence_no_evidence"}
+        safe = {
+            "topic": _clip(entry.get("topic") or "autonomous", 200),
+            "summary": _clip(entry.get("summary") or entry.get("answer") or "", 1800),
+            "source": _clip(entry.get("source") or "autonomous_thinking", 120),
+            "confidence": conf_v,
+            "question": _clip(entry.get("question") or "", 500),
+            "evidence": [e for e in evidence[:5] if isinstance(e, dict)],
+            "critique_score": entry.get("critique_score"),
+            "next_steps": entry.get("next_steps") or [],
+        }
+        saved = add_knowledge(safe)
+        try:
+            if BRAIN and safe.get("topic"):
+                BRAIN.learn_text((safe.get("topic") or "") + "\n" + (safe.get("summary") or ""), "autonomous_verified")
+        except Exception:
+            pass
+        return saved
+
     AUTO_MIND = AutonomousMind(
         multi_agent=MULTI_AGENT, reasoning=ADV_REASON, knowledge=EXT_KNOWLEDGE,
         safety=SAFETY, observe_fn=_zy_autonomous_observe,
-        learn_fn=lambda entry: add_knowledge(entry),
+        learn_fn=_zy_autonomous_learn,
     )
 except Exception:
     AUTO_MIND = None
@@ -7118,6 +7148,14 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/task/jobs":
             self._send_json(200, ONE_SHOT.job_status() if ONE_SHOT else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/task/cancel":
+            if not ONE_SHOT:
+                self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                return
+            jid = str(body.get("job_id") or body.get("id") or "").strip()
+            res = ONE_SHOT.cancel(jid)
+            self._send_json(200 if res.get("ok") else 404, res)
             return
         if u.path == "/api/task/job":
             if not ONE_SHOT:
