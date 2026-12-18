@@ -1601,15 +1601,61 @@ def add_knowledge(entry):
     if not entry["topic"]:
         raise RuntimeError("knowledge entry needs a topic")
     now = int(time.time())
+    # normalize/provenance
+    try:
+        conf = float(entry.get("confidence")) if entry.get("confidence") is not None else None
+    except Exception:
+        conf = None
+    evidence = entry.get("evidence") if isinstance(entry.get("evidence"), list) else []
+    clean_ev = []
+    for ev in evidence[:8]:
+        if isinstance(ev, dict):
+            clean_ev.append({
+                "title": _clip(ev.get("title") or ev.get("source") or "", 200),
+                "url": _clip(ev.get("url") or "", 500),
+                "source": _clip(ev.get("source") or "", 120),
+                "snippet": _clip(ev.get("snippet") or ev.get("text") or "", 400),
+            })
+        elif isinstance(ev, str) and ev.strip():
+            clean_ev.append({"snippet": _clip(ev, 400)})
+    entry["evidence"] = clean_ev
+    if conf is not None:
+        entry["confidence"] = max(0.0, min(1.0, conf))
+    # status: low-confidence or no evidence => needs_review (unless explicitly verified)
+    status = str(entry.get("status") or "").strip().lower()
+    if status not in ("verified", "needs_review", "rejected"):
+        if (entry.get("confidence") is not None and float(entry.get("confidence")) < 0.7) or (not clean_ev and str(entry.get("source") or "").startswith("chat")):
+            status = "needs_review"
+        else:
+            status = "verified"
+    entry["status"] = status
+    entry["summary"] = _clip(entry.get("summary") or "", 2400)
+    entry["source"] = _clip(entry.get("source") or "manual", 120)
     with KNOW_LOCK:
         data = load_knowledge()
         items = data.get("items") or []
         norm = _norm_topic(entry["topic"])
         for i, old in enumerate(items):
             if _norm_topic(old.get("topic")) == norm:
+                # merge conservatively
                 entry["id"] = old.get("id") or entry.get("id")
                 entry["first_seen"] = old.get("first_seen") or old.get("created_at") or now
                 entry["version"] = int(old.get("version") or 1) + 1
+                # keep existing evidence + new evidence (dedupe by url/snippet)
+                old_ev = old.get("evidence") if isinstance(old.get("evidence"), list) else []
+                merged = list(old_ev)
+                seen = set((str(x.get("url") or ""), str(x.get("snippet") or "")[:120]) for x in old_ev if isinstance(x, dict))
+                for ev in clean_ev:
+                    k=(str(ev.get("url") or ""), str(ev.get("snippet") or "")[:120])
+                    if k not in seen:
+                        merged.append(ev); seen.add(k)
+                entry["evidence"] = merged[:10]
+                # keep higher-status/longer summary if new is weak
+                if len(entry.get("summary") or "") < len(str(old.get("summary") or "")) and entry.get("source","" ).startswith("chat_auto"):
+                    entry["summary"] = old.get("summary")
+                # don't downgrade verified to needs_review automatically unless explicitly set
+                if old.get("status") == "verified" and status == "needs_review" and not str(entry.get("source") or "").startswith("chat_auto"):
+                    entry["status"] = "verified"
                 items.pop(i)
                 break
         entry.setdefault("id", uuid.uuid4().hex[:12])
@@ -5569,7 +5615,20 @@ class Handler(SimpleHTTPRequestHandler):
             q = urllib.parse.parse_qs(u.query)
             query = q.get("q", [""])[0]
             limit = int(q.get("limit", ["20"])[0] or 20)
-            self._send_json(200, {"ok": True, **search_knowledge(query, limit)})
+            status = (q.get("status", [""])[0] or "").strip().lower()
+            res = search_knowledge(query, limit)
+            items = res.get("items") or []
+            if status:
+                items = [it for it in items if str(it.get("status") or "verified").lower() == status]
+                res["items"] = items
+            # summary counts
+            all_items = load_knowledge().get("items") or []
+            res["status_counts"] = {
+                "verified": sum(1 for it in all_items if str(it.get("status") or "verified") == "verified"),
+                "needs_review": sum(1 for it in all_items if str(it.get("status") or "") == "needs_review"),
+                "rejected": sum(1 for it in all_items if str(it.get("status") or "") == "rejected"),
+            }
+            self._send_json(200, {"ok": True, **res})
             return
         if u.path == "/api/watch":
             topics = watch_public()
@@ -7157,6 +7216,14 @@ class Handler(SimpleHTTPRequestHandler):
             res = ONE_SHOT.cancel(jid)
             self._send_json(200 if res.get("ok") else 404, res)
             return
+        if u.path == "/api/task/resume":
+            if not ONE_SHOT:
+                self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                return
+            jid = str(body.get("job_id") or body.get("id") or "").strip()
+            res = ONE_SHOT.resume(jid)
+            self._send_json(200 if res.get("ok") else 404, res)
+            return
         if u.path == "/api/task/job":
             if not ONE_SHOT:
                 self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
@@ -7799,6 +7866,47 @@ class Handler(SimpleHTTPRequestHandler):
                 make_snapshot("before-delete")
                 removed = delete_knowledge(body.get("delete"))
                 self._send_json(200, {"ok": True, "removed": removed, "total": knowledge_count()})
+                return
+            if body.get("review"):
+                kid = str(body.get("review") or "").strip()
+                new_status = str(body.get("status") or "verified").strip().lower()
+                if new_status not in ("verified", "needs_review", "rejected"):
+                    self._send_json(400, {"ok": False, "error": "invalid status"})
+                    return
+                with KNOW_LOCK:
+                    data = load_knowledge()
+                    items = data.get("items") or []
+                    found = None
+                    for it in items:
+                        if str(it.get("id")) == kid:
+                            it["status"] = new_status
+                            it["reviewed_at"] = int(time.time())
+                            if body.get("note"):
+                                it["review_note"] = _clip(body.get("note"), 500)
+                            found = it
+                            break
+                    if not found:
+                        self._send_json(404, {"ok": False, "error": "knowledge not found"})
+                        return
+                    data["items"] = items
+                    _save_knowledge(data)
+                self._send_json(200, {"ok": True, "item": found})
+                return
+            # manual add/update knowledge
+            if body.get("topic") or body.get("summary"):
+                try:
+                    entry = add_knowledge({
+                        "topic": body.get("topic") or "",
+                        "summary": body.get("summary") or "",
+                        "source": body.get("source") or "manual",
+                        "confidence": body.get("confidence"),
+                        "evidence": body.get("evidence") or [],
+                        "status": body.get("status") or "verified",
+                        "question": body.get("question") or "",
+                    })
+                    self._send_json(200, {"ok": True, "item": entry})
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": _clip(str(e), 300)})
                 return
             self._send_json(400, {"ok": False, "error": "nothing to do"})
             return
