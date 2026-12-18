@@ -72,6 +72,8 @@ class AutonomousMind:
         ]
         self.sources = list(raw_sources or ["knowledge", "repo", "web", "academic", "wikipedia"])
         self.interval = max(30, int(interval or os.environ.get("AUTONOMOUS_INTERVAL_SEC", "900") or 900))
+        self._discover_cache = {"t": 0, "items": []}
+        self._discover_every = max(300, int(os.environ.get("AUTONOMOUS_DISCOVER_SEC", "1800") or 1800))
         self.initial_delay = max(0, int(initial_delay if initial_delay is not None
                                         else os.environ.get("AUTONOMOUS_INITIAL_DELAY_SEC", "0") or 0))
         self.max_cycles = int(max_cycles if max_cycles is not None
@@ -277,6 +279,20 @@ class AutonomousMind:
                 if isinstance(conf, (int, float)) and float(conf) < 0.7:
                     q = "หัวข้อนี้ยังความมั่นใจต่ำ (%s) ช่วยหาหลักฐานและสรุปใหม่: %s" % (conf, topic)
                 seeds.append({"topic": topic, "question": q, "priority": 4, "kind": "self_review"})
+
+        # 3) proactive web/online discovery (no human chat required)
+        for t in self._discover_online_topics()[:4]:
+            if isinstance(t, dict):
+                topic = _clip(t.get("topic") or t.get("question"), 200)
+                question = _clip(t.get("question") or topic, 1200)
+            else:
+                topic = _clip(t, 200)
+                question = "ค้นข้อมูลล่าสุดจากแหล่งออนไลน์ที่น่าเชื่อถือ แล้วสรุปสิ่งสำคัญเรื่อง: " + topic
+            if topic:
+                seeds.append({"topic": topic, "question": question, "priority": 5,
+                              "kind": "web_discovery", "topic_key": _topic_key(topic)})
+
+        # 4) default curiosity seeds (safe, general, useful) so it never sits idle
         if not seeds:
             defaults = [
                 "วิธีตรวจสอบข้อเท็จจริงก่อนบันทึกความรู้",
@@ -288,7 +304,72 @@ class AutonomousMind:
                 seeds.append({"topic": t,
                               "question": "ศึกษาหลักการที่ตรวจสอบได้และสรุปเป็นขั้นตอนสำหรับ Zyphere: " + t,
                               "priority": 3, "kind": "self_seed"})
-        return seeds[:5]
+        return seeds[:6]
+
+    def _discover_online_topics(self):
+        """Find fresh topics from public online sources (keyless) so Zyphere can learn by itself."""
+        now = time.time()
+        try:
+            cache = self._discover_cache or {}
+            if now - float(cache.get("t") or 0) < float(getattr(self, "_discover_every", 1800)) and cache.get("items"):
+                return list(cache.get("items") or [])[:6]
+        except Exception:
+            pass
+        topics = []
+        seen = set()
+        def add(topic, question=None, priority=5):
+            t = _clip(topic, 200)
+            k = _topic_key(t)
+            if not t or len(t) < 6 or k in seen:
+                return
+            seen.add(k)
+            topics.append({"topic": t, "question": _clip(question or ("ค้นหาและสรุปข้อเท็จจริงที่ตรวจสอบได้เรื่อง: " + t), 1200),
+                           "priority": priority, "kind": "web_discovery"})
+
+        # Wikipedia random + trending/current events (no key)
+        try:
+            import requests
+            headers = {"User-Agent": "ZyphereAutonomous/1.0"}
+            r = requests.get("https://en.wikipedia.org/api/rest_v1/page/random/summary", headers=headers, timeout=10)
+            if r.ok:
+                j = r.json() if r.content else {}
+                title = _clip(j.get("title") or j.get("displaytitle"), 200)
+                desc = _clip(j.get("description") or j.get("extract"), 240)
+                if title:
+                    add(title, "ค้นข้อมูลจากแหล่งน่าเชื่อถือและสรุปความรู้ที่ตรวจสอบได้เรื่อง: %s. บริบท: %s" % (title, desc), 5)
+            # featured/trending feed gives fresh topics
+            now = time.gmtime()
+            url = "https://en.wikipedia.org/api/rest_v1/feed/featured/%04d/%02d/%02d" % (now.tm_year, now.tm_mon, now.tm_mday)
+            r2 = requests.get(url, headers=headers, timeout=10)
+            if r2.ok:
+                j = r2.json() if r2.content else {}
+                for item in (j.get("mostread", {}).get("articles") or [])[:5]:
+                    title = _clip(item.get("title") or item.get("displaytitle"), 200)
+                    desc = _clip(item.get("description") or item.get("extract"), 200)
+                    if title:
+                        add(title, "หัวข้อนี้กำลังถูกอ่านมากบน Wikipedia วันนี้ สรุปข้อเท็จจริงสำคัญที่ตรวจสอบได้: %s. บริบท: %s" % (title, desc), 6)
+                tfa = j.get("tfa") or {}
+                if tfa.get("title"):
+                    add(_clip(tfa.get("title"), 200), "สรุปความรู้สำคัญแบบตรวจสอบได้จากหัวข้อเด่นวันนี้: " + _clip(tfa.get("title"), 200), 5)
+        except Exception:
+            pass
+
+        # lightweight web search discovery via existing hub (duckduckgo/open sources) if available
+        try:
+            if self.knowledge and hasattr(self.knowledge, "search_all"):
+                probe = self.knowledge.search_all("latest important technology science world event", n=3, sources=["web", "wikipedia"])
+                for item in ((probe or {}).get("results") or [])[:4]:
+                    title = _clip(item.get("title") or item.get("text"), 180)
+                    if title:
+                        add(title, "ค้นหาแหล่งอ้างอิงเพิ่มเติมและสรุปข้อเท็จจริงที่ตรวจสอบได้เรื่อง: " + title, 5)
+        except Exception:
+            pass
+        out = topics[:6]
+        try:
+            self._discover_cache = {"t": time.time(), "items": out}
+        except Exception:
+            pass
+        return out
 
     # -------------------------------------------------------------- helpers
     @staticmethod
