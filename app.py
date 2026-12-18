@@ -5146,6 +5146,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "advanced_reasoning": ADV_REASON.status() if ADV_REASON else {"ok": False, "error": "unavailable"},
                 "autonomous_thinking": AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"},
                 "one_shot_task": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
+                "eval": EVAL_HARNESS.status() if EVAL_HARNESS else {"ok": False, "error": "unavailable"},
             })
             return
         if u.path == "/api/autonomous/status":
@@ -7548,6 +7549,22 @@ class Handler(SimpleHTTPRequestHandler):
                     q = _clip(last_text, 240)
                     if len(q) >= 8:
                         AUTO_MIND.queue({"topic": q[:120], "question": q, "kind": "chat_learning", "priority": 6})
+                        # compact self-learning note (low confidence until verified by cycle)
+                        try:
+                            add_knowledge({
+                                "topic": q[:120],
+                                "summary": _clip(answer_text, 800),
+                                "source": "chat_auto_learn",
+                                "confidence": 0.55,
+                                "next_steps": ["ตรวจสอบความถูกต้องกับแหล่งอ้างอิง", "ขยายคำตอบให้ละเอียดขึ้นเมื่อถูกถามซ้ำ"],
+                            })
+                        except Exception:
+                            pass
+                        try:
+                            if BRAIN:
+                                BRAIN.learn_text(q, "chat_question")
+                        except Exception:
+                            pass
             except Exception:
                 pass
             self._send_json(200, {"ok": True, "text": answer_text, "offline": False,
