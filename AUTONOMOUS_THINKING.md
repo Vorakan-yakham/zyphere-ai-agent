@@ -57,9 +57,9 @@ mind.start()   # daemon thread, หยุดด้วย mind.stop()
 ```text
 AUTONOMOUS_THINKING=1              # 0 = ปิด self-start (cycle() แบบ manual ยังใช้ได้)
 AUTONOMOUS_INITIAL_DELAY_SEC=0     # เริ่มคิดทันทีที่ boot (default)
-AUTONOMOUS_INTERVAL_SEC=900        # ความถี่ (lowest 30s)
+AUTONOMOUS_INTERVAL_SEC=120        # ความถี่ (lowest 30s)
 AUTONOMOUS_MAX_CYCLES=0            # 0 = ไม่จำกัดรอบ
-AUTONOMOUS_QUESTIONS_PER_CYCLE=2
+AUTONOMOUS_QUESTIONS_PER_CYCLE=3
 AUTONOMOUS_SOURCES=knowledge,repo  # เพิ่ม web,academic,wikipedia ได้
 AUTONOMOUS_USE_LLM=0               # 1 = ใช้ brain_ensemble เป็นครูคิด (อาจมีค่าใช้จ่าย)
 AUTONOMOUS_CONFIDENCE_MIN=0.55
@@ -90,3 +90,12 @@ Tool orchestrator (`POST /api/tools/run`):
 - ความคิดที่ผ่านเกณฑ์จะถูกบันทึกกลับเข้า `data/knowledge.json` (แล้ว auto-backup ขึ้น GitHub ตามระบบเดิม)
 - ถ้าไม่ผ่านเกณฑ์ จะกลายเป็น `open_questions` รอรอบถัดไป
 - ปิด LLM ได้ → ทำงาน offline 100%
+
+
+## โหมดเร็ว (ค่าเริ่มต้นใหม่)
+- `AUTONOMOUS_INITIAL_DELAY_SEC=0` เริ่มคิดทันทีหลังบูต
+- `AUTONOMOUS_INTERVAL_SEC=120` คิดทุก 2 นาที (ตั้งต่ำสุด 30 ได้)
+- `AUTONOMOUS_QUESTIONS_PER_CYCLE=3` คิด/เรียนรู้ 3 หัวข้อต่อรอบ
+- `AUTONOMOUS_DISCOVER_SEC=600` รีเฟรชหัวข้อจากเว็บทุก 10 นาที
+
+> ปรับได้ผ่าน env vars โดยไม่ต้องแก้โค้ด; ถ้าเซิร์ฟเวอร์โหลดสูงให้เพิ่ม interval กลับขึ้น
