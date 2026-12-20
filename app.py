@@ -4418,7 +4418,7 @@ _WRITE_INTENT_RE = re.compile(
 )
 
 
-def _story_directive(text, min_words=1200):
+def _story_directive(text, min_words=2200):
     """Force immersive LONG storytelling for ANY story (no fixed plot).
 
     The user's outline is the skeleton. We never inject a previous story's
@@ -4429,25 +4429,25 @@ def _story_directive(text, min_words=1200):
     if not _STORY_RE.search(s):
         return ""
     try:
-        n = max(400, min(int(min_words or 1200), 8000))
+        n = max(1200, min(int(min_words or 2200), 10000))
     except Exception:
-        n = 1200
+        n = 2200
     return (
         "[MODE: STORYTELLING — THAI NARRATOR, HARD REQUIREMENT]\n"
-        "ผู้ใช้ขอให้เล่านิทาน/เรื่องเล่า: ห้ามตอบเป็นโครงร่าง ห้ามสรุปสั้น ๆ ห้ามใช้ bullet/tabular "
-        "เว้นแต่ผู้ใช้ขอเป็นข้อ ให้เขียนเป็น prose นิทานยาว ๆ ต่อเนื่องอย่างน้อย %s คำ หรือ "
-        "15–20 ย่อหน้า จนกว่าตอนจบจะสมบูรณ์ ห้ามหยุดกลางเรื่อง ห้ามพูดว่า 'ขอสรุปสั้น ๆ' หรือ 'เล่าแบบย่อ'\n" % format(n, ",")
-        + "กฎบังคับสำหรับทุกเรื่อง (ใช้โครงที่ผู้ใช้ให้เป็นกระดูก แล้วเติมเนื้อหนังให้เต็ม — ห้ามเปลี่ยนชื่อตัวละคร/เหตุการณ์หลัก):\n"
-        "1) ฉากเปิด: บรรยายสถานที่ เวลา สภาพอากาศ กลิ่น เสียง แสง ให้ได้อย่างน้อย 4 ประสาทสัมผัส\n"
-        "2) แนะนำตัวละครผ่านการกระทำ ไม่ใช่แค่เรียงรายชื่อ และใช้ชื่อที่ผู้ใช้ระบุเท่านั้น\n"
-        "3) ความต้องการ + ความกลัว/อุปสรรคของตัวเอก: อธิบายให้เห็นภาพว่าสำคัญอย่างไร ยากตรงไหน\n"
-        "4) ความตึงเครียด: ต้องมีจังหวะเกือบพลาด/เกือบล้ม/ลังเล อย่างน้อย 3 จังหวะย่อย และแต่ละจังหวะต้องขยายรายละเอียด\n"
-        "5) บทสนทนาที่ผู้ใช้เขียนมาให้ใส่คำต่อคำ ห้ามเปลี่ยน และเพิ่มบทสนทนาสั้น ๆ ของตัวละครอื่นเพื่อให้มีชีวิต\n"
-        "6) ทางออก: เขียนเป็นขั้นตอนที่เห็นภาพชัดเจน ทีละการกระทำ ไม่ใช่สรุปรวม ๆ\n"
-        "7) ตอนจบ: ตัวเอกได้สิ่งที่ตั้งใจ มีเสียง/กลิ่น/แสง/ความรู้สึก และมีบทเรียนเป็นย่อหน้าอบอุ่น ไม่ใช่รายการข้อ\n"
-        "8) ห้ามขึ้นต้นด้วย 'นี่คือคำตอบ' ให้เริ่มที่ฉากเลย ห้ามอธิบายว่ากำลังจะเล่า "
-        "ห้ามแทรกคำเตือน/เชิงอรรถ/ลิงก์/อุปมาทางวิทยาศาสตร์ ห้ามตัดสั้นเพื่อประหยัด token\n"
-        "9) ใช้โทน 'ครับ/ค่ะ' ตามผู้ใช้ สรรพนามชัดเจน ผลลัพธ์ต้องเป็นตัวนิทานเท่านั้น"
+        "ผู้ใช้ขอให้เล่านิทาน/เรื่องเล่า: ห้ามตอบเป็นโครงร่าง ห้ามสรุปสั้น ๆ ห้ามจบเร็ว "
+        "ห้ามใช้ bullet/list/tabular เว้นแต่ผู้ใช้ขอเป็นข้อ ให้เขียนเป็น prose นิทานยาว ๆ ต่อเนื่อง "
+        "อย่างน้อย 1,200 คำขึ้นไป (เป้าหมาย %s คำ / 20-30 ย่อหน้า / ประมาณ 6,000-12,000 ตัวอักษร) "
+        "จนกว่าตอนจบจะสมบูรณ์จริง ห้ามหยุดกลางเรื่อง ห้ามพูดว่า 'ขอสรุปสั้น ๆ' 'เล่าแบบย่อ' หรือ 'จบแล้ว'\n" % format(n, ",")
+        + "กฎบังคับสำหรับทุกเรื่อง (ใช้โครงที่ผู้ใช้ให้เป็นกระดูก แล้วเติมเนื้อหนังให้เต็ม — ห้ามเปลี่ยนชื่อ/เหตุการณ์หลัก/บทสนทนาที่ผู้ใช้ให้มา):\n"
+        "1) ฉากเปิด: บรรยากาศ สถานที่ เวลา อากาศ กลิ่น เสียง แสง อย่างน้อย 4 ประสาทสัมผัส และทำให้เห็นโลกของเรื่องก่อนปัญหาเริ่ม\n"
+        "2) แนะนำตัวละครผ่านการกระทำ ความคิด และความสัมพันธ์ ไม่ใช่แค่เรียงรายชื่อ ใช้ชื่อที่ผู้ใช้ระบุเท่านั้น\n"
+        "3) ความต้องการ + ความกลัว/อุปสรรคของตัวเอก: อธิบายให้เห็นภาพว่าทำไมสำคัญ และมีเดิมพันอะไร\n"
+        "4) ดำเนินเหตุการณ์เป็นฉากต่อฉาก: ต้องมีจังหวะเกือบพลาด/เกือบล้ม/ลุ้นอย่างน้อย 4-6 จังหวะ แต่ละจังหวะต้องขยายรายละเอียด การตัดสินใจ และผลที่ตามมา ไม่ใช่ย่อรวม\n"
+        "5) บทสนทนาที่ผู้ใช้เขียนมาให้ใส่คำต่อคำ ห้ามเปลี่ยน และให้เพิ่มบทสนทนาสั้น ๆ ของตัวละครอื่น/บทบรรยายคั่น เพื่อให้ฉากมีชีวิตและจังหวะ\n"
+        "6) ทางออก: เขียนเป็นขั้นตอนที่เห็นภาพชัดเจน ทีละการกระทำ มีการลองผิดลองถูก ไม่ใช่สรุปรวม ๆ\n"
+        "7) ตอนจบ: ตัวเอกได้สิ่งที่ตั้งใจ มีเสียง/กลิ่น/แสง/ความรู้สึก และมีบทเรียนอบอุ่นเป็นย่อหน้า ไม่ใช่รายการข้อ\n"
+        "8) ห้ามขึ้นต้นด้วย 'นี่คือคำตอบ' ห้ามอธิบายว่ากำลังจะเล่า ห้ามแทรกคำเตือนเชิงอรรถ/ลิงก์/อุปมาทางวิทยาศาสตร์ ห้ามตัดสั้นเพื่อประหยัด token\n"
+        "9) ใช้โทนอบอุ่น เหมาะกับการเล่าให้ฟัง มีจังหวะหายใจ/เว้นย่อหน้าให้เหมาะกับการอ่านออกเสียง ใช้สรรพนามชัดเจน ผลลัพธ์ต้องเป็นตัวนิทานเท่านั้น"
     )
 
 
@@ -4529,21 +4529,24 @@ def _longform_boost(messages, res, min_chars=8000, max_rounds=4):
 
 
 _STORY_CONTINUE = (
-    "ต่อจากประโยคสุดท้ายที่เล่าไปเลย เล่าต่อจนจบตอน "
-    "ห้ามสรุป ห้ามเริ่มเรื่องใหม่ ห้ามพูดว่า 'ขอสรุปสั้น ๆ' หรือ 'จบแล้ว' "
-    "ให้เขียน prose ต่อเนื่องอีกอย่างน้อย 800 คำ / 6 ย่อหน้า "
-    "เติมฉาก กลิ่น เสียง แสง บทสนทนา และจังหวะลุ้น ก่อนถึงบทเรียนตอนท้ายครับ"
+    "ต่อจากประโยคสุดท้ายที่เล่าไปเลย ห้ามขึ้นต้นใหม่ ห้ามสรุป ห้ามพูดว่า 'ขอสรุปสั้น ๆ' หรือ 'จบแล้ว' "
+    "ให้เล่าต่อเนื่องอีกอย่างน้อย 1,200 คำ / 6-10 ย่อหน้า "
+    "ขยายฉาก การกระทำ ความคิด ตัวเลขเล็ก ๆ บทสนทนาสั้น ๆ กลิ่น เสียง แสง และอารมณ์ให้เห็นภาพชัด "
+    "ถ้ายังไม่ถึงตอนจบจริงให้ค้างไว้แบบต่อได้ แต่ต้องเล่าเนื้อเรื่องเพิ่ม ไม่ใช่ปิดเรื่อง"
 )
 
 
-def _story_long_enough(text, min_words=1200):
+def _story_long_enough(text, min_words=2200):
     """Thai has few spaces, so measure characters + real paragraphs."""
     t = str(text or "")
     paras = [p for p in re.split(r"\n\s*\n", t) if p.strip()]
-    return len(t) >= max(1200, min_words * 3) and len(paras) >= 10
+    # Story should feel complete: multiple scenes/paragraphs, not a short summary.
+    min_chars = max(6000, int(min_words or 2200) * 4)
+    min_paras = 16 if int(min_words or 2200) >= 1800 else 10
+    return len(t) >= min_chars and len(paras) >= min_paras
 
 
-def _story_boost(messages, res, min_words=1200, max_rounds=2):
+def _story_boost(messages, res, min_words=2200, max_rounds=5):
     """If the model stopped early, force continuations until the story is long."""
     if not isinstance(res, dict) or not res.get("ok"):
         return res
@@ -4551,9 +4554,13 @@ def _story_boost(messages, res, min_words=1200, max_rounds=2):
     if _story_long_enough(t, min_words):
         return res
     msgs = list(messages)
-    for _ in range(max_rounds):
-        msgs.append({"role": "assistant", "content": _clip(t, 3000)})
-        msgs.append({"role": "user", "content": _STORY_CONTINUE})
+    for i in range(max(1, int(max_rounds or 5))):
+        tail = t[-2600:] if len(t) > 2600 else t
+        msgs.append({"role": "assistant", "content": _clip(tail, 2600)})
+        prompt = _STORY_CONTINUE
+        if i >= 2:
+            prompt += " ตอนนี้ยังไม่จบ ห้ามปิดเรื่องแบบรีบจบ ให้เดินเรื่องไปถึงบทสรุปที่อบอุ่นจริง ๆ"
+        msgs.append({"role": "user", "content": prompt})
         try:
             from brain_ensemble import ensemble
             more = ensemble(msgs)
@@ -4562,17 +4569,21 @@ def _story_boost(messages, res, min_words=1200, max_rounds=2):
         if not isinstance(more, dict) or not more.get("ok"):
             break
         add = str(more.get("text") or "").strip()
-        if not add or add in t:
+        if not add:
+            break
+        norm_t = re.sub(r"\s+", " ", t[-800:]).strip()
+        norm_add = re.sub(r"\s+", " ", add[:800]).strip()
+        if norm_add and norm_add in norm_t:
             break
         t = t.rstrip() + "\n\n" + add
         res["text"] = t
-        if len(t) >= min_words * 6:
-            break
+        res["story_boost_rounds"] = i + 1
         if _story_long_enough(t, min_words):
             break
     if t != str(res.get("text") or ""):
         res["text"] = t
     res["story_boosted"] = True
+    res["story_length"] = {"chars": len(t), "paragraphs": len([p for p in re.split(r"\n\s*\n", t) if p.strip()])}
     return res
 
 
@@ -7389,7 +7400,7 @@ class Handler(SimpleHTTPRequestHandler):
                                            AUTO_MIND.cycle(focus, max_questions, use_llm, sources, learn)
                                            if AUTO_MIND else {"ok": False, "error": "unavailable"}),
                       "story": (lambda story=None, outline=None, min_words=1200:
-                                _zy_story(story, outline, min_words)),
+                                _zy_story(story, outline, min_words or 2200)),
                       "task_run": (lambda task=None, pages=10, min_chars_per_page=1200,
                                    outline=None, style=None:
                                    ONE_SHOT.run(task, pages, min_chars_per_page, outline, style)
@@ -7400,7 +7411,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/story/tell":
             res = _zy_story(
                 body.get("story") or body.get("prompt") or body.get("topic") or "",
-                body.get("outline"), body.get("min_words") or 1200,
+                body.get("outline"), body.get("min_words") or 2200,
             )
             self._send_json(200 if res.get("ok") else 400, res)
             return
@@ -7443,7 +7454,7 @@ class Handler(SimpleHTTPRequestHandler):
                                            AUTO_MIND.cycle(focus, max_questions, use_llm, sources, learn)
                                            if AUTO_MIND else {"ok": False, "error": "unavailable"}),
                       "story": (lambda story=None, outline=None, min_words=1200:
-                                _zy_story(story, outline, min_words)),
+                                _zy_story(story, outline, min_words or 2200)),
                       "task_run": (lambda task=None, pages=10, min_chars_per_page=1200,
                                    outline=None, style=None:
                                    ONE_SHOT.run(task, pages, min_chars_per_page, outline, style)
@@ -7481,7 +7492,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self._send_json(200 if res.get("ok") else 400, res)
                 return
             if action in ("story", "tale"):
-                res = _zy_story(task, body.get("outline"), body.get("min_words") or 1200)
+                res = _zy_story(task, body.get("outline"), body.get("min_words") or 2200)
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
             # Professional long-form writing: route to the multi-page runner so
@@ -8028,7 +8039,7 @@ class Handler(SimpleHTTPRequestHandler):
                 pass
             # Story/longform modes: detected requests get a HARD directive at
             # the very front (survives RAG/feedback/live-context injection).
-            story_mode = _story_directive(last_text)
+            story_mode = _story_directive(last_text, 2200)
             longform_mode = _longform_directive(last_text, 8000)
             modes = [m for m in (story_mode, longform_mode) if m]
             if modes:
@@ -8041,7 +8052,7 @@ class Handler(SimpleHTTPRequestHandler):
                 # A single model call can still stop early. Keep asking it to
                 # continue until the requested piece is actually long.
                 if story_mode:
-                    res = _story_boost(clean, res, 1200)
+                    res = _story_boost(clean, res, 2200, max_rounds=5)
                 elif longform_mode:
                     res = _longform_boost(clean, res, 8000, max_rounds=4)
             except Exception as e:
