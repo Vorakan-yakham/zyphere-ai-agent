@@ -1,6 +1,7 @@
 param(
   [string[]]$Files = @(
     "app.py",
+    "README.md",
     "tools.py",
     "github_backup.py",
     "advanced_reasoning.py",
