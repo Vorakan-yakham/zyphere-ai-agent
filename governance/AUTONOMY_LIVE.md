@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2026-12-18T20:43:38.191509Z
+เวลา: 2026-12-20T11:05:43.813151Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -49,16 +49,16 @@
 | uiaudit | {"ok": true, "summary": {}} |
 | storetest | {"ok": false, "summary": {}} |
 | progress | {"ok": true, "summary": {"idle": 12}} |
-| design | {"ok": false, "summary": {}} |
-| it_review | {"ok": false, "summary": {}} |
+| design | {"ok": true, "summary": {}} |
+| it_review | {"ok": true, "summary": {}} |
 | security | {"ok": true, "summary": {}} |
-| qa | {"ok": true, "summary": {"keep": 10, "fix": 8}} |
+| qa | {"ok": true, "summary": {"keep": 17, "fix": 1}} |
 | jarvis | {"ok": true, "summary": {}} |
 | learner | {"ok": true, "summary": {"sources": 10}} |
 | radar | {"ok": true, "summary": {}} |
 | modernize | {"ok": true, "summary": {}} |
 | next_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse1 | {"ok": false, "fix": null, "keep": null} |
+| reasoning_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | selfnudge_pulse1 | {"ok": true, "fix": null, "keep": null} |
@@ -89,13 +89,13 @@
 | uiaudit_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | storetest_pulse1 | {"ok": false, "error": "f-string: single '}' is not allowed (store.py, line 464)"} |
 | progress_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| design_pulse1 | {"ok": false, "fix": null, "keep": null} |
+| design_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | security_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | learner_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | radar_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | modernize_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| it_review_pulse1 | {"ok": false, "fix": null, "keep": null} |
+| it_review_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | next_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | reasoning_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse2 | {"ok": true, "fix": null, "keep": null} |
@@ -128,13 +128,13 @@
 | uiaudit_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | storetest_pulse2 | {"ok": false, "error": "f-string: single '}' is not allowed (store.py, line 464)"} |
 | progress_pulse2 | {"ok": true, "fix": null, "keep": null} |
-| design_pulse2 | {"ok": false, "fix": null, "keep": null} |
+| design_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | security_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | learner_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | radar_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | modernize_pulse2 | {"ok": true, "fix": null, "keep": null} |
-| it_review_pulse2 | {"ok": false, "fix": null, "keep": null} |
+| it_review_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | next_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | reasoning_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse3 | {"ok": true, "fix": null, "keep": null} |
@@ -167,13 +167,13 @@
 | uiaudit_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | storetest_pulse3 | {"ok": false, "error": "f-string: single '}' is not allowed (store.py, line 464)"} |
 | progress_pulse3 | {"ok": true, "fix": null, "keep": null} |
-| design_pulse3 | {"ok": false, "fix": null, "keep": null} |
+| design_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | security_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | learner_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | radar_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | modernize_pulse3 | {"ok": true, "fix": null, "keep": null} |
-| it_review_pulse3 | {"ok": false, "fix": null, "keep": null} |
+| it_review_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | next_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | reasoning_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse4 | {"ok": true, "fix": null, "keep": null} |
@@ -199,20 +199,20 @@
 | samples_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse4 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse4 | {"ok": true, "fix": null, "keep": null} |
+| ebook_pulse4 | {"ok": false, "fix": null, "keep": null} |
 | editor_pulse4 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | uiaudit_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | storetest_pulse4 | {"ok": false, "error": "f-string: single '}' is not allowed (store.py, line 464)"} |
 | progress_pulse4 | {"ok": true, "fix": null, "keep": null} |
-| design_pulse4 | {"ok": false, "fix": null, "keep": null} |
+| design_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | security_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | learner_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | radar_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | modernize_pulse4 | {"ok": true, "fix": null, "keep": null} |
-| it_review_pulse4 | {"ok": false, "fix": null, "keep": null} |
+| it_review_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | next_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | reasoning_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse5 | {"ok": true, "fix": null, "keep": null} |
@@ -238,20 +238,20 @@
 | samples_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse5 | {"ok": true, "fix": null, "keep": null} |
+| ebook_pulse5 | {"ok": false, "fix": null, "keep": null} |
 | editor_pulse5 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | uiaudit_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | storetest_pulse5 | {"ok": false, "error": "f-string: single '}' is not allowed (store.py, line 464)"} |
 | progress_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| design_pulse5 | {"ok": false, "fix": null, "keep": null} |
+| design_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | security_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | learner_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | radar_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | modernize_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| it_review_pulse5 | {"ok": false, "fix": null, "keep": null} |
+| it_review_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | assembly | {"ok": true, "store": {"books": 46, "price_min": 20, "price_max": 50, "unique_prices": 7}, "covers": 46, "next_plan": ["sound", "qa", "offline", "compete", "sales"], "note": "ทุกแผนกส่งงานแยกกัน → ประกอบเป็นร้าน+ปก+แผนชิ |
 
 ถ้าฝ่ายไหนมี error ระบบจะเรียนรู้แล้วพยายามแก้ในรอบถัดไป

@@ -1,15 +1,17 @@
 # เครื่องยนต์ความรู้ — เรียนรู้เพิ่มทุก รอบ
 
-ก่อน: 7 หัวข้อ / 21 ข้อเท็จจริง
-หลัง: 51 หัวข้อ / 288 ข้อเท็จจริง
+ก่อน: 6 หัวข้อ / 15 ข้อเท็จจริง
+หลัง: 51 หัวข้อ / 273 ข้อเท็จจริง
 
 | หัวข้อที่เรียนรู้ใหม่ | แหล่ง | facts |
 |---|---|---|
+| ย่อหน้า | OpenAlex | 3 |
+| บทความ | OpenAlex | 3 |
 | wave function | OpenAlex, arXiv | 6 |
-| operators | OpenAlex, Wikipedia, arXiv | 9 |
+| operators | OpenAlex, arXiv | 6 |
 | superposition | OpenAlex, arXiv | 6 |
 | Bell state | OpenAlex, arXiv | 6 |
-| nonlocality | OpenAlex, arXiv | 6 |
+| nonlocality | OpenAlex, Wikipedia, arXiv | 9 |
 | teleportation | OpenAlex, arXiv | 6 |
 | qubit | OpenAlex, arXiv | 6 |
 | quantum gate | OpenAlex, arXiv | 6 |
@@ -26,10 +28,8 @@
 | Maxwell equations | OpenAlex, arXiv | 6 |
 | fields | OpenAlex, arXiv | 6 |
 | waves | OpenAlex, arXiv | 6 |
-| refraction | OpenAlex, arXiv | 6 |
-| interference | OpenAlex, arXiv | 6 |
-| diffraction | OpenAlex, arXiv | 6 |
-| telescope | OpenAlex, arXiv | 6 |
+| refraction | OpenAlex | 3 |
+| interference | OpenAlex | 3 |
 
 ความรู้ในสมอง Zyphere: 33 รายการ · รอบเติบโตที่ 1
 

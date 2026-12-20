@@ -11,7 +11,7 @@
 
 ## Operators + Feynman Diagram
 - แม่สาขา: operators, Feynman diagram
-- แหล่งจริง: https://en.wikipedia.org/wiki/Operator, https://en.wikipedia.org/wiki/Operators_in_C_and_C%2B%2B, https://en.wikipedia.org/wiki/Neural_operators, http://www.wikidata.org/entity/Q3354588
+- แหล่งจริง: https://doi.org/10.1007/978-1-4020-5008-4, https://openalex.org/W608671828, https://doi.org/10.1016/s0079-8169(08)x6053-2, http://arxiv.org/abs/1007.3932v2
 - คำถามวิจัย: ความรู้จาก operators อธิบายปรากฏการณ์ใน Feynman diagram ได้อย่างไร | สามารถทดสอบสมมติฐานร่วมด้วยข้อมูลจริงได้ไหม | ผลลัพธ์ที่วัดได้คืออะไร และวัดอย่างไร
 - วิธี: studies->compare->experiment->measure->publish
 - สถานะ: proposed (needs research)

@@ -1,7 +1,8 @@
-# Auto Bugfix — 2 issues
+# Auto Bugfix — 3 issues
 
 - [python_syntax_repaired] ["book_team_v3.py:176 f-string: single '}' is not allowed", "store.py:464 f-string: single '}' is not allowed", "template_designer.py:155 f-string: single '}' is not allowed", "boo
-- [qa_regression] ['catalogue has exactly 46 unique books', 'prices', 'live /api/store/me gate', 'live /api/store/my-orders 401', 'live /api/auth/logout reachable']
+- [missing_endpoint] ['/api/learn/once', '/api/snapshots/restore', '/api/storage/pull', '/api/storage/sync', '/api/text/polish', '/api/translate']
+- [qa_regression] ['catalogue has exactly 46 unique books', 'prices']
 
 ## Actions
 
@@ -22,6 +23,7 @@
 - collapsed stray }} in ebook_design_team.py
 - collapsed stray }} in superiority.py
 - collapsed stray }} in book_team.py
+- stripped BOM from github_backup.py
 - collapsed stray }} in book_team_v4.py
 - collapsed stray }} in dev_agent.py
 - collapsed stray }} in reasoning_engine.py
@@ -34,4 +36,5 @@
 - collapsed stray }} in brain_ensemble.py
 - collapsed stray }} in thai_language_brain.py
 - collapsed stray }} in academic.py
-- QA regression: catalogue has exactly 46 unique books, prices, live /api/store/me gate
+- frontend calls missing backend endpoints: /api/learn/once, /api/snapshots/restore, /api/storage/pull, /api/storage/sync
+- QA regression: catalogue has exactly 46 unique books, prices

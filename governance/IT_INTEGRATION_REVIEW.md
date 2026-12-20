@@ -1,6 +1,6 @@
 # IT Integration Review — ตรวจครบวงจรโดยวิศวกร IT
 
-ผ่าน **23/26** · ไม่ผ่าน **3**
+ผ่าน **26/26** · ไม่ผ่าน **0**
 
 | ตรวจ | ผล | หลักฐาน |
 |---|---|---|
@@ -26,9 +26,9 @@
 | progress dashboard has 12 departments | PASS | PROGRESS.html cards |
 | all 46 sample files exist | PASS | samples/s_*.html count |
 | prices come from measured content (<=50) | PASS | price set [20, 25, 30, 35, 40, 45, 50] |
-| live /api/store/me gate | FAIL | 503  |
-| live /api/store/my-orders 401 | FAIL | 503 |
-| live /api/auth/logout reachable | FAIL | 429 |
+| live /api/store/me gate | PASS | 200 {"ok": false, "error": "not logged in"} |
+| live /api/store/my-orders 401 | PASS | 401 |
+| live /api/auth/logout reachable | PASS | 200 |
 | live UI ships instant logout | PASS | HTTP 200 |
 
 วิศวกร IT ตรวจครบวงจรจริง — ไม่ใช่รายงานสวย ๆ ถ้า Fail ต้องเข้า relearn
