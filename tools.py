@@ -117,7 +117,7 @@ class ToolOrchestrator:
                 if not fn:
                     return {"ok": False, "error": "story engine unavailable"}
                 return {"ok": True, "result": fn(p.get("story") or p.get("prompt") or p.get("topic") or "",
-                                                 p.get("outline"), p.get("min_words") or 1200)}
+                                                 p.get("outline"), p.get("min_words") or 2200)}
             if name == "task_run":
                 fn = st.get("task_run")
                 if not fn:
