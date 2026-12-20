@@ -70,6 +70,44 @@ class EvalHarness:
         except Exception as e:
             tests.append(_ok("story:generic_directive", False, 0, 90, str(e)[:200]))
 
+        # 3b) web/evidence transparency primitives exist
+        try:
+            from external_knowledge import ExternalKnowledge
+            ek = ExternalKnowledge()
+            ok = hasattr(ek, "search_web") and hasattr(ek, "search_wikipedia")
+            tests.append(_ok("web:evidence_primitives", ok, 60 if ok else 0, 60, "search_web+search_wikipedia"))
+        except Exception as e:
+            tests.append(_ok("web:evidence_primitives", False, 0, 60, str(e)[:200]))
+
+        # 3c) local model/provider config exists (no key required)
+        try:
+            from brain_ensemble import MODELS, CALLERS
+            ok = ("ollama" in MODELS) and ("ollama" in CALLERS)
+            tests.append(_ok("brain:ollama_provider", ok, 60 if ok else 0, 60, f"models={list(MODELS.keys())}"))
+        except Exception as e:
+            tests.append(_ok("brain:ollama_provider", False, 0, 60, str(e)[:200]))
+
+        # 3d) one-shot status exposes progress fields
+        try:
+            cls = None
+            for _n in ("OneShotTaskRunner", "OneShotTask", "OneShot"):
+                try:
+                    cls = getattr(importlib.import_module("one_shot_task"), _n)
+                    break
+                except Exception:
+                    pass
+            if cls is None:
+                raise RuntimeError("one_shot class not found")
+            sp = os.path.join(os.environ.get("TEMP", os.getcwd()), "one_shot_eval_tmp", "jobs.json")
+            try:
+                st = cls(state_path=sp).status()
+            except TypeError:
+                st = cls().status()
+            ok = isinstance(st, dict) and "ok" in st and "jobs" in st
+            tests.append(_ok("task:status_shape", ok, 60 if ok else 0, 60, str(list(st.keys())[:8])))
+        except Exception as e:
+            tests.append(_ok("task:status_shape", False, 0, 60, str(e)[:200]))
+
         # 4) autonomous self-seed when empty
         try:
             from autonomous_thinking import AutonomousMind
