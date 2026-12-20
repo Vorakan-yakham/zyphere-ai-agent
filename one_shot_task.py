@@ -575,6 +575,19 @@ class OneShotTaskRunner:
             running = [j for j in self.jobs.values() if j.get("status") in ("queued", "planning", "writing", "repairing", "cancelling")]
             paused = [j for j in self.jobs.values() if j.get("status") == "paused"]
             base = {"ok": True, "ready": _llm_ready(), "running_jobs": len(running), "paused_jobs": len(paused), "jobs": len(self.jobs)}
+            # expose active job progress for UI transparency
+            active = running[-1] if running else (paused[-1] if paused else None)
+            if active:
+                pages = active.get("pages") or []
+                pages_done = active.get("pages_done") or len([p for p in pages if str(p.get("text") or "").strip()])
+                pages_target = active.get("pages") or active.get("pages_total") or 0
+                total_chars = active.get("total_chars") or sum(len(str(p.get("text") or "")) for p in pages)
+                pct = int((pages_done / pages_target) * 100) if pages_target else 0
+                base.update({
+                    "active_job": active.get("job_id"),
+                    "active_status": active.get("status"),
+                    "progress": {"pages_done": pages_done, "pages_target": pages_target, "percent": pct, "total_chars": total_chars, "current_page": active.get("current_page")},
+                })
             if not self.last:
                 return {**base, "complete": None, "pages_done": 0, "pages_ok": 0, "total_chars": 0}
             return {
@@ -586,5 +599,5 @@ class OneShotTaskRunner:
                 "elapsed_sec": self.last["elapsed_sec"],
                 "saved_path": self.last["saved_path"],
                 "runs": len(self.history),
-                "last_job": (running[-1]["job_id"] if running else None),
+                "last_job": (running[-1]["job_id"] if running else (paused[-1]["job_id"] if paused else None)),
             }
