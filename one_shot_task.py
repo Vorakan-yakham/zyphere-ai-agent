@@ -414,6 +414,17 @@ class OneShotTaskRunner:
             for p in written
         )
         saved = self._save(task, written, document, path=saved_path)
+        book_html_path = ""
+        try:
+            import book_typesetter as BT
+            html = BT.typeset_document(document, task, with_audio=True)
+            base = os.path.join(os.getcwd(), "data", "one_shot")
+            os.makedirs(base, exist_ok=True)
+            book_html_path = os.path.splitext(saved)[0] + ".html" if saved and not str(saved).startswith("save_error") else os.path.join(base, _slug(task) + "_" + str(int(time.time())) + ".html")
+            with open(book_html_path, "w", encoding="utf-8") as bf:
+                bf.write(html)
+        except Exception:
+            book_html_path = ""
         result = {
             "ok": complete,
             "complete": complete,
@@ -427,6 +438,7 @@ class OneShotTaskRunner:
             "errors": errors,
             "elapsed_sec": round(time.time() - started, 2),
             "saved_path": saved,
+            "book_html_path": book_html_path,
             "document": document,
             "pages": [{
                 "page": p["page"], "title": p["title"], "chars": p["chars"],
