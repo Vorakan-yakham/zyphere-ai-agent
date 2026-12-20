@@ -924,8 +924,11 @@ def _book_typeset_html(params):
     try:
         import book_typesetter as BT
         html = BT.typeset_document(doc, title or None, with_audio=True)
-        return {"ok": True, "html": html, "title": title or "เอกสาร Zyphere",
-                "chars": len(doc), "read_aloud": True}, None
+        out = {"ok": True, "html": html, "title": title or "เอกสาร Zyphere",
+               "chars": len(doc), "read_aloud": True}
+        if str(params.get("inline") or "").lower() in ("0", "false", "no"):
+            out.pop("html", None)
+        return out, None
     except Exception as e:
         return None, _clip(str(e), 300)
 
@@ -4689,8 +4692,25 @@ class Handler(SimpleHTTPRequestHandler):
                 "server_engine": "edge-tts" if edge_tts else "browser-only",
                 "browser_fallback": True,
                 "thai_voices": VOICE_OPTIONS.get("th", []),
+                "endpoint": "/tts",
                 "note": "ถ้า edge-tts ไม่พร้อม ให้เลือก 'เสียงในเครื่อง' หรือกด 'อ่านออกเสียง' ในหนังสือ",
             })
+            return
+        if u.path == "/api/task/status":
+            self._send_json(200, ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/task/jobs":
+            self._send_json(200, ONE_SHOT.job_status() if ONE_SHOT else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/task/job":
+            q = urllib.parse.parse_qs(u.query)
+            jid = str((q.get("job_id") or q.get("id") or [""])[0] or "").strip()
+            want_result = str((q.get("result") or ["0"])[0]).lower() in ("1","true","yes")
+            if not ONE_SHOT:
+                self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                return
+            res = ONE_SHOT.job_result(jid) if want_result else ONE_SHOT.job_status(jid)
+            self._send_json(200 if res.get("ok") else 404, res)
             return
         if u.path == "/api/book/preview":
             q = urllib.parse.parse_qs(u.query)
@@ -6140,11 +6160,14 @@ class Handler(SimpleHTTPRequestHandler):
                 "ok": True,
                 "name": "zyphere",
                 "version": 22,
-                "features": ["search", "fetch", "memory", "tts", "images", "video", "learn", "knowledge", "watch", "briefing", "backup", "restore", "remote_kv", "stt", "critique", "feedback", "languages", "craft", "goals"],
+                "features": ["search", "fetch", "memory", "tts", "images", "video", "learn", "knowledge", "watch", "briefing", "backup", "restore", "remote_kv", "stt", "critique", "feedback", "languages", "craft", "goals", "one_shot_task", "book_reader", "longform_writing"],
                 "image_sources": ["openverse", "wikimedia", "pexels", "pixabay", "unsplash"],
                 "video": bool(Image and FFMPEG),
                 "knowledge_count": knowledge_count(),
                 "watch_count": len(load_watch().get("topics") or []),
+                "tts": {"server_engine": "edge-tts" if edge_tts else "browser-only", "browser_fallback": True},
+                "book_reader": {"ok": True, "read_aloud": True, "preview": "/api/book/preview", "typeset": "/api/book/typeset"},
+                "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
                 "storage": {
                     "remote": remote_enabled(),
                     "backup_token": bool(os.environ.get("BACKUP_TOKEN", "").strip()),
@@ -7436,7 +7459,15 @@ class Handler(SimpleHTTPRequestHandler):
                 res = ONE_SHOT.job_status(jid)
             self._send_json(200 if res.get("ok") else 404, res)
             return
-        if u.path == "/api/task/run":
+        if u.path == "/api/task/result":
+            if not ONE_SHOT:
+                self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
+                return
+            jid = str(body.get("job_id") or body.get("id") or "").strip()
+            res = ONE_SHOT.job_result(jid)
+            self._send_json(200 if res.get("ok") else 404, res)
+            return
+        if u.path in ("/api/task/run", "/api/task/start"):
             if not ONE_SHOT:
                 self._send_json(503, {"ok": False, "error": "one-shot runner unavailable"})
                 return
