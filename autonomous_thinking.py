@@ -71,15 +71,15 @@ class AutonomousMind:
             if s.strip()
         ]
         self.sources = list(raw_sources or ["knowledge", "repo", "web", "academic", "wikipedia"])
-        self.interval = max(30, int(interval or os.environ.get("AUTONOMOUS_INTERVAL_SEC", "900") or 900))
+        self.interval = max(30, int(interval or os.environ.get("AUTONOMOUS_INTERVAL_SEC", "120") or 120))
         self._discover_cache = {"t": 0, "items": []}
-        self._discover_every = max(300, int(os.environ.get("AUTONOMOUS_DISCOVER_SEC", "1800") or 1800))
+        self._discover_every = max(120, int(os.environ.get("AUTONOMOUS_DISCOVER_SEC", "600") or 600))
         self.initial_delay = max(0, int(initial_delay if initial_delay is not None
                                         else os.environ.get("AUTONOMOUS_INITIAL_DELAY_SEC", "0") or 0))
         self.max_cycles = int(max_cycles if max_cycles is not None
                               else os.environ.get("AUTONOMOUS_MAX_CYCLES", "0") or 0)
         self.max_questions = max(1, int(max_questions or
-                                        os.environ.get("AUTONOMOUS_QUESTIONS_PER_CYCLE", "2") or 2))
+                                        os.environ.get("AUTONOMOUS_QUESTIONS_PER_CYCLE", "3") or 3))
         self.confidence_min = float(confidence_min if confidence_min is not None
                                     else os.environ.get("AUTONOMOUS_CONFIDENCE_MIN", "0.55") or 0.55)
         self.critique_min = float(critique_min if critique_min is not None
