@@ -774,7 +774,7 @@ body.busy .logo .lg .blades,body.busy .a.busy .lg .blades{
 <div class="status" id="memStatus"></div>
 <div class="status" id="learnStatus"></div>
 <button class="sb new" id="knowOpenBtn" style="justify-content:center;margin-top:8px">คลังความรู้ / การเรียนรู้</button>
-<button class="sb new" id="longTaskBtn" style="justify-content:center;margin-top:8px">งานยาว / เขียนหนังสือ (ครบวงจร)</button>
+<button class="sb new" id="longTaskBtn" style="justify-content:center;margin-top:8px">งานยาว / เขียนหนังสือ (ครบวงจร)</button><button id="statusBtn" class="btn ghost" title="Show system status">สถานะระบบ</button><button id="agentBtn" class="btn ghost" title="Run transparent agent loop">ทำงานแบบ Agent</button>
 <div id="longTaskStatus" style="font-size:12px;opacity:.8;margin-top:6px;white-space:pre-wrap"></div>
 <button class="sb new" id="testBtn" style="justify-content:center;margin-top:12px">ทดสอบเสียงพูด</button>
 <div style="display:flex;gap:8px;margin-top:10px"><button class="sb go" id="doneBtn" style="justify-content:center">เสร็จแล้ว</button><button class="sb new" id="wipeBtn" style="justify-content:center;color:#ef4444">ลบแชททั้งหมด</button></div>
@@ -1028,16 +1028,18 @@ async function callProv(id,msgs,img,sig,on,sys){
  throw new Error(err)}
 let prefProv='';
 async function ask(msgs,img,sig,on,sys){
+ lastServerEvidence=null;
  const sel=$('brain').value,all=Object.keys(P);const order=sel==='auto'?[prefProv,...all.filter(x=>x!==prefProv)]:[sel,...all.filter(x=>x!==sel)];const errs=[];
  for(const id of order){if(!id)continue;if(!key(id)){if(id===sel)errs.push('ยังไม่ได้ใส่คีย์ '+P[id].n);continue}
   try{const out=await callProv(id,msgs,img,sig,on,sys);prefProv=id;return cleanAns(out)}catch(e){if(e.name==='AbortError')throw e;errs.push(P[id].n+': '+e.message)}}
  // No personal key? Fall back to server-side AI proxy (works for every user)
  try{
   const r=await fetch(localBase()+'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(m=>({role:m.role,content:String(m.content||'').slice(0,8000)})),system:typeof sys==='string'?sys:''}),signal:sig});
-  if(r.ok){const j=await r.json();if(j&&j.text)return cleanAns(j.text)}
+  if(r.ok){const j=await r.json();if(j&&j.text){try{lastServerEvidence=j.evidence||null}catch(e){} return cleanAns(j.text)}}
  }catch(e){}
  throw new Error(errs.join('\n')||'ขณะนี้ระบบ AI ยังไม่พร้อม กรุณาลองใหม่ในอีกสักครู่ครับ')}
 
+let lastServerEvidence=null;
 function mkStream(body,voice){
  let txt='',timerId=null,lastPaint=0;
  const paint=()=>{timerId=null;lastPaint=Date.now();body.innerHTML=md(txt);const chat=$('chat');if(chat)chat.scrollTop=1e9;if(voice){const ov=$('ovT');if(ov)ov.textContent=plain(txt);}};
@@ -1129,6 +1131,11 @@ function bubble(m,live){const col=$('col');let d;
  if(m.r==='user'){d=document.createElement('div');d.className='u';(m.vids||[]).forEach(u=>{const v=document.createElement('video');v.controls=true;v.src=u;v.style.cssText='width:100%;max-width:420px;border-radius:12px;margin-bottom:6px';d.appendChild(v)});(m.imgs&&m.imgs.length?m.imgs:(m.img?[m.img]:[])).forEach(u=>{const i=document.createElement('img');i.src=u;d.appendChild(i)});d.appendChild(document.createTextNode(m.c+(m.f&&m.f.length?'\n📎 '+m.f.join(', '):'')))}
  else{d=document.createElement('div');d.className='a'+(live?' busy':'');d.innerHTML='<div class="av">'+lg()+'</div><div class="bd"><div class="t"></div></div>';const t=d.querySelector('.t'),bd=d.querySelector('.bd');
   if(live&&m.c==='...')t.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';else t.innerHTML=md(m.c);
+   if(m.evidence){const evs=Array.isArray(m.evidence)?m.evidence:(m.evidence.sources||[]);if(evs.length){
+     const box=document.createElement('div');box.className='bmeta';box.style.cssText='margin-top:10px;padding:8px 10px;border-left:3px solid #4da3ff;background:rgba(77,163,255,.08);border-radius:6px;font-size:12px;line-height:1.55';
+     const hd=document.createElement('div');hd.textContent='แหล่งอ้างอิงที่ระบบดึงจริง'+(m.evidence.collected_at?(' · '+esc(String(m.evidence.collected_at))):'');box.appendChild(hd);
+     evs.slice(0,5).forEach((x,i)=>{const a=document.createElement('a');a.href=String(x.url||x.link||'');a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;color:#9ecbff;text-decoration:none';a.textContent='['+(i+1)+'] '+String(x.title||'source')+(x.url?' — '+String(x.url).slice(0,90):'');box.appendChild(a)});
+     bd.appendChild(box)}}
   if(m.pic){const p=document.createElement('div');p.className='pic';const im=document.createElement('img');im.src=m.pic;p.appendChild(im);bd.appendChild(p)}
    if(m.audio){const a=document.createElement('audio');a.controls=true;a.src=m.audio;a.style.cssText='width:100%;max-width:520px;margin-top:8px';bd.appendChild(a)}
    if(m.vid){const v=document.createElement('video');v.controls=true;v.preload='metadata';v.src=m.vid;v.style.cssText='width:100%;max-width:640px;border-radius:16px;margin-top:8px';bd.appendChild(v)}
@@ -1620,7 +1627,7 @@ async function send(voice){
   if(x){if(x.length<=left)left-=x.length;else{x=x.slice(0,Math.max(0,left))+'\n...(ตัดเนื้อหาไฟล์)';left=0}}
   if(ct.length>left){ct=ct.slice(0,Math.max(0,left))+'\n...(ตัดข้อความยาว)';left=0}else left-=ct.length;
   msgs[i]={role:m.r==='user'?'user':'assistant',content:ct+x}}
- ctrl=new AbortController();setBusy(true);let reply='',ok=true,local=false;if(voice)orb('think');
+ ctrl=new AbortController();setBusy(true);let reply='',ok=true,local=false,serverEvidence=null;if(voice)orb('think');
  try{
    const quick=!um.x?localAns(t):null;
    const looksCmd=!um.x&&/^\s*(มีอะไรใหม่|สรุปสิ่งที่เรียนรู้|ติดตาม|เฝ้าดู|watch|จำไว้|remember|เป้าหมาย|ตั้งเป้าหมาย|สถานะเป้าหมาย|วิเคราะห์|แก้ปัญหา|เขียนเพลง|แต่งเพลง|อ่านนิทาน|เล่านิทาน|แปล|เรียบเรียง|คำสั่ง|ช่วยเหลือ|help|commands|เวอร์ชัน)/i.test(t);
@@ -1649,12 +1656,12 @@ async function send(voice){
     st.done();
    }
    else if(agentOn){reply=await runAgent(msgs,um.imgs.length?um.imgs:null,voice,body)}
-   else{const st=mkStream(body,voice);reply=await ask(msgs,um.imgs.length?um.imgs:null,ctrl.signal,x=>{st.push(x);feedStreamSpeak(x,voice||voiceOn)},sysPrompt(lastLang,voice,isCode(t)));st.done()}
+   else{const st=mkStream(body,voice);lastServerEvidence=null;reply=await ask(msgs,um.imgs.length?um.imgs:null,ctrl.signal,x=>{st.push(x);feedStreamSpeak(x,voice||voiceOn)},sysPrompt(lastLang,voice,isCode(t)));serverEvidence=lastServerEvidence;st.done()}
   }
  }
  catch(e){ok=false;reply=e.name==='AbortError'?(reply||'(หยุดแล้ว)'):'เกิดข้อผิดพลาด:\n'+redact(e.message)}
  if(ok&&!local&&knowCtx&&reply.length<8000&&getK('zy_critique')==='1')reply=await critiqueAnswer(t,reply,knowCtx);
-  setBusy(false);c.m.push({r:'assistant',c:reply,q:t});save();view();
+  setBusy(false);c.m.push({r:'assistant',c:reply,q:t,evidence:serverEvidence||undefined});save();view();
   // Zyphere learns from this real conversation turn (local backend only).
   try{fetch(localBase()+'/api/conversation/learn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:t,assistant:reply})}).catch(()=>{})}catch(e){}
  if(ok&&(voice||voiceOn)){const b=$('col').lastChild.querySelector('.spk');if(voice)orb('speak');if(streamSpoke)flushStreamSpeak();else speak(reply,b)}
@@ -1979,6 +1986,30 @@ async function startLongTask(){
   await pollLongTask(jid);
  }catch(e){ if(st) st.textContent='ผิดพลาด: '+redact(e.message||String(e)); }
 }
+async function showSystemStatus(){
+ try{
+  const j=await api('/api/status');
+  const st=$('longTaskStatus');
+  const prov=(j.providers&&j.providers.configured||[]).join(',')||'local-only';
+  const auto=j.autonomous&&j.autonomous.enabled?'on':'off';
+  const sb=j.self_brain&&j.self_brain.ok!==false?'on':'off';
+  const ev=j.web_evidence&&j.web_evidence.ok?'on':'off';
+  const msg='Zyphere status v'+(j.version||'?')+' | providers: '+prov+' | autonomous: '+auto+' | self_brain: '+sb+' | evidence: '+ev;
+  if(st) st.textContent=msg;
+  toast(msg);
+ }catch(e){ toast('status error: '+redact(e.message||String(e))); }
+}
+async function runAgentTaskUI(){
+ const task=prompt('ระบุงานที่ต้องการให้ Zyphere ทำแบบมีขั้นตอน (plan → evidence → compose):','');
+ if(!task)return;
+ const st=$('longTaskStatus');if(st)st.textContent='Agent: วางแผนและเก็บหลักฐานจริง...';
+ try{
+  const j=await api('/api/agent/run',{method:'POST',body:JSON.stringify({task})});
+  const steps=(j.steps||[]).map(s=>'• '+s.step+': '+(s.ok?'ok':'fail')+(s.error?' ('+s.error+')':'')+(s.count!==undefined?' · '+s.count+' sources':'')).join('\n');
+  if(st)st.textContent=(steps||'Agent ทำงานเสร็จ')+'\n'+(j.evidence||[]).length+' แหล่งอ้างอิงจริง';
+  bubble({r:'assistant',c:j.answer||'(ไม่มีคำตอบที่ตรวจสอบได้)',q:task,evidence:(j.evidence||[]).length?{sources:j.evidence,collected_at:new Date().toISOString()}:null});
+ }catch(e){if(st)st.textContent='Agent ผิดพลาด: '+redact(e.message||String(e))}
+}
 async function pollLongTask(jobId){
  const st=$('longTaskStatus');
  for(let i=0;i<600;i++){
@@ -2004,6 +2035,8 @@ async function pollLongTask(jobId){
  if(st) st.textContent='หมดเวลารอตรวจสถานะ (งานอาจยังทำอยู่) job: '+jobId;
 }
 $('longTaskBtn').onclick=startLongTask;
+const stBtn=document.getElementById('statusBtn'); if(stBtn) stBtn.onclick=showSystemStatus;
+const agBtn=document.getElementById('agentBtn'); if(agBtn) agBtn.onclick=runAgentTaskUI;
 $('knowOpenBtn').onclick=openKnow;$('kClose').onclick=closeKnow;
 $('learnGo').onclick=()=>learnStart($('learnTopic').value,false);
 $('learnNext').onclick=()=>learnStart('',true);
