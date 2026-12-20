@@ -39,3 +39,21 @@ curl -s http://localhost:8000/api/book/typeset \
 ## หมายเหตุความปลอดภัย
 - ไม่มีการเก็บ token/cีย์ใหม่ ไม่ต้องตั้งค่าเพิ่ม
 - หน้า reader ใช้ Web Speech ในเครื่อง (ไม่ส่งข้อความไปภายนอก) หากใช้ `/tts` ของเซิร์ฟเวอร์ จะส่งเฉพาะข้อความที่กดอ่าน
+
+
+## ครบวงจร (Full cycle)
+- ตั้งค่า → ปุ่ม **งานยาว / เขียนหนังสือ (ครบวงจร)**
+- ระบบจะเรียก `/api/task/run` (background) → โพลสถานะ → เสนอเปิดหน้าอ่านหนังสืออัตโนมัติ
+- หน้าอ่านใช้ `/api/book/preview?job_id=...` (มีอ่านออกเสียง + จัดหน้า A4/สารบัญ)
+
+### Task endpoints (ใช้ได้ทั้ง GET/POST ตามที่ระบุ)
+- `POST /api/task/run` หรือ `/api/task/start` — เริ่มงาน `{task,pages,background:true,min_chars_per_page}`
+- `GET|POST /api/task/status` — ภาพรวม
+- `GET|POST /api/task/job?job_id=...` — สถานะงาน (ใส่ `result=true` เพื่อเอาเอกสารเต็ม)
+- `POST /api/task/result` — เอาผลลัพธ์เต็ม `{job_id}`
+- `POST /api/task/cancel` / `POST /api/task/resume`
+- `POST /api/do` action=`write|book|longform|article|task` — ทางลัดครบวงจร
+
+### ผลลัพธ์ที่ได้
+- `saved_path` (`.md`) + `book_html_path` (`.html` อ่านง่าย/อ่านออกเสียงได้) ใน `data/one_shot/`
+- `document` (markdown) ในผลลัพธ์งาน
