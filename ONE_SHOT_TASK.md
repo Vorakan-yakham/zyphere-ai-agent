@@ -134,3 +134,10 @@ GET /api/multi-agent/status   → one_shot_task.ready / complete / pages_done
 2. `GET /api/task/status` → `ready: true`
 3. `POST /api/task/run` ด้วย `pages: 3` ทดสอบก่อน
 4. ถ้า `complete: true` และ `saved_path` มีไฟล์ → ค่อยเพิ่มเป็น 10–20 หน้า
+
+
+## UI status
+- ปุ่ม `สถานะระบบ` ในหน้าเว็บเรียก `/api/status` เพื่อดู provider/autonomous/self-brain แบบโปร่งใส
+- `/api/agent/run` ใช้สำหรับงานที่ต้องการหลักฐานเว็บ + ขั้นตอน plan/evidence/compose (ตอบพร้อมแหล่งอ้างอิงเมื่อมี)
+- ปุ่ม `ทำงานแบบ Agent` ในหน้าเว็บเรียก endpoint นี้และแสดง `steps` + แหล่งอ้างอิงจริงในแชท
+- `python app.py` มี entrypoint จริง (HTTP server + autonomous mind) ทำให้ Render start command ทำงานได้ตามที่เอกสารระบุ
