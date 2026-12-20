@@ -28,3 +28,9 @@
 - `OLLAMA_URL=http://localhost:11434` (เปิดใช้โมเดล local)
 - `OLLAMA_MODEL=llama3.2`
 - ใช้ `AUTONOMOUS_*` เดิมสำหรับความถี่การเรียนรู้อัตโนมัติ
+
+
+## Agent loop (transparent)
+- `POST /api/agent/run` {task} ทำ loop แบบโปร่งใส: plan -> evidence (web/wiki) -> compose -> answer พร้อม `steps` และ `evidence` URLs
+- `/api/ask` จะแนบ `evidence` metadata และเพิ่มส่วนแหล่งอ้างอิงเมื่อคำถามต้องการข้อมูลล่าสุด/ปัจจุบัน
+- ไม่มีการแต่งแหล่งอ้างอิง; ถ้าไม่มีหลักฐานจะบอกตรง ๆ
