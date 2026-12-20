@@ -339,6 +339,20 @@ try:
                 BRAIN.learn_text((safe.get("topic") or "") + "\n" + (safe.get("summary") or ""), "autonomous_verified")
         except Exception:
             pass
+        try:
+            if SELF_BRAIN:
+                SELF_BRAIN.remember_experience(
+                    kind="autonomous_learning",
+                    title=safe.get("topic") or "autonomous learning",
+                    lesson=safe.get("summary") or "",
+                    outcome="verified",
+                    source=safe.get("source") or "autonomous",
+                    evidence=[(ev.get("url") or ev.get("title") or ev.get("snippet") or "") for ev in (safe.get("evidence") or [])],
+                    confidence=conf_v,
+                    meta={"question": safe.get("question"), "critique_score": safe.get("critique_score")}
+                )
+        except Exception:
+            pass
         return saved
 
     AUTO_MIND = AutonomousMind(
@@ -358,6 +372,11 @@ try:
     EVAL_HARNESS = EvalHarness()
 except Exception:
     EVAL_HARNESS = None
+try:
+    from self_brain import SelfBrain
+    SELF_BRAIN = SelfBrain(BASE_DIR, brain=locals().get("BRAIN"), safety=SAFETY)
+except Exception:
+    SELF_BRAIN = None
 try:
     from intent import IntentRouter
     INTENT = IntentRouter()
@@ -5844,6 +5863,30 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/brain":
             self._send_json(200, {"ok": True, "brain": BRAIN.stats() if BRAIN else {"error": "unavailable"}})
             return
+        if u.path == "/api/self-brain/status":
+            self._send_json(200, SELF_BRAIN.status() if SELF_BRAIN else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/self-brain/experiences":
+            q = urllib.parse.parse_qs(u.query)
+            query = (q.get("q") or [""])[0]
+            try:
+                limit = int((q.get("limit") or ["10"])[0] or 10)
+            except Exception:
+                limit = 10
+            if SELF_BRAIN:
+                self._send_json(200, SELF_BRAIN.search_experiences(query, limit) if query else {"ok": True, "items": [dict(x, _h=None) for x in SELF_BRAIN.experiences[-limit:]], "total": len(SELF_BRAIN.experiences)})
+            else:
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/self-brain/messages":
+            q = urllib.parse.parse_qs(u.query)
+            box = (q.get("box") or ["inbox"])[0]
+            try:
+                limit = int((q.get("limit") or ["50"])[0] or 50)
+            except Exception:
+                limit = 50
+            self._send_json(200, SELF_BRAIN.list_agent_messages(box, limit) if SELF_BRAIN else {"ok": False, "error": "unavailable"})
+            return
         if u.path == "/api/notifications":
             # pending events for admin (paid orders, new users, feedback, gaps)
             events = []
@@ -6168,6 +6211,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "tts": {"server_engine": "edge-tts" if edge_tts else "browser-only", "browser_fallback": True},
                 "book_reader": {"ok": True, "read_aloud": True, "preview": "/api/book/preview", "typeset": "/api/book/typeset"},
                 "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
+                "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False, "error": "unavailable"},
                 "storage": {
                     "remote": remote_enabled(),
                     "backup_token": bool(os.environ.get("BACKUP_TOKEN", "").strip()),
@@ -6214,6 +6258,60 @@ class Handler(SimpleHTTPRequestHandler):
                 # No explicit files: backup core Zyphere data (memory/knowledge/learning/watch).
                 res = GH_BACKUP.backup_core(reason="manual")
             self._send_json(200 if (res.get("ok") or res.get("partial")) else 400, res)
+            return
+        if u.path == "/api/self-brain/remember":
+            if not SELF_BRAIN:
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            res = SELF_BRAIN.remember_experience(
+                kind=body.get("kind") or "lesson",
+                title=body.get("title") or body.get("topic") or "",
+                lesson=body.get("lesson") or body.get("summary") or body.get("text") or "",
+                outcome=body.get("outcome") or "unknown",
+                source=body.get("source") or "manual",
+                evidence=body.get("evidence") or [],
+                confidence=float(body.get("confidence") or 0.7),
+                meta=body.get("meta") if isinstance(body.get("meta"), dict) else {},
+            )
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/self-brain/message":
+            if not SELF_BRAIN:
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            res = SELF_BRAIN.post_agent_message(
+                from_agent=body.get("from") or "user",
+                to_agent=body.get("to") or "zyphere-agent",
+                message=body.get("message") or body.get("text") or "",
+                channel=body.get("channel") or "local",
+                meta=body.get("meta") if isinstance(body.get("meta"), dict) else {},
+            )
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/self-brain/improve":
+            # Self-improvement loop: evaluate -> record -> distill lesson (no external secrets).
+            if not SELF_BRAIN:
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            eval_res = EVAL_HARNESS.run(include_llm=bool(body.get("include_llm"))) if EVAL_HARNESS else {"ok": False, "error": "eval unavailable"}
+            rec = SELF_BRAIN.record_eval(eval_res) if isinstance(eval_res, dict) else {"ok": False}
+            # distill actionable next step
+            gaps = []
+            if isinstance(eval_res, dict):
+                for t in (eval_res.get("tests") or []):
+                    if not t.get("passed"):
+                        gaps.append(str(t.get("name") or "test"))
+            lesson = "All eval tests passed." if not gaps else ("Improve failing areas: " + ", ".join(gaps[:8]))
+            SELF_BRAIN.remember_experience(
+                kind="self_improve",
+                title="Self-improvement cycle",
+                lesson=lesson,
+                outcome="pass" if not gaps else "needs_work",
+                source="self_improve",
+                confidence=0.95,
+                meta={"gaps": gaps[:20], "score": eval_res.get("capability_score") if isinstance(eval_res, dict) else None}
+            )
+            self._send_json(200, {"ok": True, "eval": eval_res, "record": rec, "gaps": gaps, "status": SELF_BRAIN.status()})
             return
         if u.path == "/api/book/typeset":
             res, err = _book_typeset_html(body)
@@ -7314,6 +7412,11 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json(503, {"ok": False, "error": "eval harness unavailable"})
                 return
             res = EVAL_HARNESS.run(include_llm=bool(body.get("include_llm")))
+            try:
+                if SELF_BRAIN:
+                    SELF_BRAIN.record_eval(res)
+            except Exception:
+                pass
             self._send_json(200, res)
             return
         if u.path == "/api/do":
@@ -7898,6 +8001,14 @@ class Handler(SimpleHTTPRequestHandler):
                     sys_p, rag_info = RAG_ENGINE.inject(sys_p, last_text, state)
                 except Exception:
                     pass
+            # Self-brain: inject Zyphere's own verified lessons/skills (offline-first).
+            try:
+                if SELF_BRAIN and last_text:
+                    sb = SELF_BRAIN.context_for_prompt(last_text, limit=5)
+                    if sb:
+                        sys_p = (sys_p + "\n\n" + sb)[:10000]
+            except Exception:
+                pass
             # Apply learned feedback guidance (HCAI feedback loop) to the system prompt
             if FEEDBACK:
                 try:
@@ -7989,371 +8100,23 @@ class Handler(SimpleHTTPRequestHandler):
                             pass
             except Exception:
                 pass
+            # Self-brain: remember this solved interaction as reusable experience.
+            try:
+                if SELF_BRAIN and last_text and answer_text:
+                    SELF_BRAIN.remember_experience(
+                        kind="chat_solved",
+                        title=_clip(last_text, 120),
+                        lesson=_clip(answer_text, 800),
+                        outcome="answered",
+                        source="api_ask",
+                        confidence=0.65,
+                        meta={"local": bool(res.get("local")), "sources": (res.get("sources") or [])[:5]}
+                    )
+            except Exception:
+                pass
             self._send_json(200, {"ok": True, "text": answer_text, "offline": False,
                                   "sources": res.get("sources", []),
                                   "synthesized": res.get("synthesized", False),
                                   "intent": (intent or {}).get("intent") if intent else None,
                                   "rag_hits": (rag_info or {}).get("hits") if rag_info else 0,
                                   "self_corrected": corrections})
-            return
-        if u.path == "/api/vision/learn":
-            if RATE and not RATE.allow(self.client_address[0] + ":vision", 6, 60):
-                self._send_json(429, {"ok": False, "error": "ดูภาพเร็วเกินไป กรุณารอสักครู่ครับ"})
-                return
-            # Give Zyphere "eyes": receive a screen image, describe it, learn from it.
-            import base64 as _b64
-            try:
-                raw = _b64.b64decode(str(body.get("image") or ""), validate=True)
-            except Exception:
-                self._send_json(400, {"ok": False, "error": "invalid image data"})
-                return
-            if len(raw) > 8_000_000:
-                self._send_json(413, {"ok": False, "error": "image too large"})
-                return
-            gkey = ""
-            try:
-                for line in open(os.path.join(BASE_DIR, "..", "API-Zyphere.txt"), encoding="utf-8"):
-                    if line.strip().lower().startswith("gemini"):
-                        gkey = line.split("=", 1)[-1].strip() if "=" in line else line.split()[-1].strip()
-                        break
-            except Exception:
-                pass
-            if not gkey:
-                self._send_json(503, {"ok": False, "error": "vision key not configured"})
-                return
-            try:
-                b64 = _b64.b64encode(raw).decode()
-                r = None
-                for model in ("gemini-flash-lite-latest", "gemini-3.8-flash"):
-                    try:
-                        rr = requests.post(
-                            "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + gkey,
-                            headers={"Content-Type": "application/json"},
-                            json={"contents": [{"parts": [
-                                {"text": "Identify the platform/app in this screenshot (Facebook, YouTube, TikTok, Line, Shopee, ChatGPT...). Reply in Thai in 3 short lines: 1) platform 2) what is on screen 3) one lesson for Zyphere."},
-                                {"inline_data": {"mime_type": "image/png", "data": b64}}
-                            ]}], "generationConfig": {"maxOutputTokens": 300}}, timeout=45)
-                        if rr.ok:
-                            r = rr
-                            break
-                        last_err = _clip(rr.text, 160)
-                    except Exception as ee:
-                        last_err = _clip(str(ee), 160)
-                if r is None:
-                    raise RuntimeError(last_err)
-                txt = str((((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text") or "")
-                if IDENTITY:
-                    IDENTITY.learn(txt, "vision")
-                if BRAIN:
-                    BRAIN.learn_text(txt, "vision")
-                self._send_json(200, {"ok": True, "seen": txt, "learned": True})
-            except Exception as e:
-                self._send_json(502, {"ok": False, "error": _clip(str(e), 200)})
-            return
-        if u.path == "/api/text/polish":
-            try:
-                result = polish_text(body.get("text") or "", body.get("lang") or "th")
-                self._send_json(200, result)
-            except Exception as e:
-                self._send_json(400, {"ok": False, "error": _clip(str(e), 300)})
-            return
-        if u.path == "/api/translate":
-            try:
-                result = translate_text(body.get("text") or "", body.get("target") or "th", body.get("source") or "")
-                self._send_json(200, result)
-            except Exception as e:
-                self._send_json(400, {"ok": False, "error": _clip(str(e), 300)})
-            return
-        if u.path == "/api/memory":
-            mem = memory_update(body)
-            self._send_json(200, {"ok": True, "memory": mem})
-            return
-        if u.path == "/api/search":
-            self._send_json(200, search_web(body.get("q", ""), int(body.get("n", 5) or 5)))
-            return
-        if u.path == "/api/fetch":
-            try:
-                f_chars = int(body.get("chars", 15000) or 15000)
-            except Exception:
-                f_chars = 15000
-            self._send_json(200, fetch_page(body.get("url", ""), max(1000, min(f_chars, 60000))))
-            return
-        if u.path == "/api/goals":
-            try:
-                if body.get("id") and body.get("action"):
-                    goals_update(body.get("id"), body.get("action"), body.get("step"))
-                elif body.get("title"):
-                    goals_add(body.get("title"), body.get("steps"), body.get("due") or 0)
-                elif body.get("clear"):
-                    save_goals(_default_goals())
-                else:
-                    raise RuntimeError("missing title or action")
-                self._send_json(200, {"ok": True, "goals": goals_public()})
-            except Exception as e:
-                self._send_json(400, {"ok": False, "error": _clip(str(e), 300)})
-            return
-        if u.path == "/api/knowledge":
-            if body.get("clear"):
-                make_snapshot("before-clear")
-                clear_knowledge()
-                self._send_json(200, {"ok": True, "cleared": True, "total": 0})
-                return
-            if body.get("delete"):
-                make_snapshot("before-delete")
-                removed = delete_knowledge(body.get("delete"))
-                self._send_json(200, {"ok": True, "removed": removed, "total": knowledge_count()})
-                return
-            if body.get("review"):
-                kid = str(body.get("review") or "").strip()
-                new_status = str(body.get("status") or "verified").strip().lower()
-                if new_status not in ("verified", "needs_review", "rejected"):
-                    self._send_json(400, {"ok": False, "error": "invalid status"})
-                    return
-                with KNOW_LOCK:
-                    data = load_knowledge()
-                    items = data.get("items") or []
-                    found = None
-                    for it in items:
-                        if str(it.get("id")) == kid:
-                            it["status"] = new_status
-                            it["reviewed_at"] = int(time.time())
-                            if body.get("note"):
-                                it["review_note"] = _clip(body.get("note"), 500)
-                            found = it
-                            break
-                    if not found:
-                        self._send_json(404, {"ok": False, "error": "knowledge not found"})
-                        return
-                    data["items"] = items
-                    _save_knowledge(data)
-                self._send_json(200, {"ok": True, "item": found})
-                return
-            # manual add/update knowledge
-            if body.get("topic") or body.get("summary"):
-                try:
-                    entry = add_knowledge({
-                        "topic": body.get("topic") or "",
-                        "summary": body.get("summary") or "",
-                        "source": body.get("source") or "manual",
-                        "confidence": body.get("confidence"),
-                        "evidence": body.get("evidence") or [],
-                        "status": body.get("status") or "verified",
-                        "question": body.get("question") or "",
-                    })
-                    self._send_json(200, {"ok": True, "item": entry})
-                except Exception as e:
-                    self._send_json(400, {"ok": False, "error": _clip(str(e), 300)})
-                return
-            self._send_json(400, {"ok": False, "error": "nothing to do"})
-            return
-        if u.path == "/api/watch":
-            if body.get("clear"):
-                watch_clear()
-                self._send_json(200, {"ok": True, "cleared": True, "topics": watch_public()})
-                return
-            if body.get("remove"):
-                removed = watch_remove(body.get("remove"))
-                self._send_json(200, {"ok": True, "removed": removed, "topics": watch_public()})
-                return
-            topic = _clip(body.get("topic") or body.get("q") or "", 160)
-            if not topic:
-                self._send_json(400, {"ok": False, "error": "missing topic"})
-                return
-            try:
-                entry = watch_add(topic, body.get("notes") or "", refresh=bool(body.get("refresh")))
-            except Exception as e:
-                self._send_json(400, {"ok": False, "error": _clip(str(e), 300)})
-                return
-            job = None
-            if body.get("learn"):
-                job = create_learn_job([topic], reason="watch")
-            self._send_json(200, {
-                "ok": True,
-                "watch": entry,
-                "topics": watch_public(),
-                "job": ({"id": job["id"], "status": job["status"]} if job else None),
-                "busy": learn_busy(),
-            })
-            return
-        if u.path == "/api/restore":
-            if not admin_token_ok(body.get("token") or ""):
-                self._send_json(403, {"ok": False, "error": "invalid backup token"})
-                return
-            if not body.get("confirm"):
-                self._send_json(400, {"ok": False, "error": "ต้องยืนยันการกู้คืน (confirm: true)"})
-                return
-            try:
-                make_snapshot("before-restore")
-                result = restore_bundle(body)
-            except Exception as e:
-                self._send_json(400, {"ok": False, "error": _clip(str(e), 400)})
-                return
-            self._send_json(200, result)
-            return
-        if u.path == "/api/snapshots":
-            snap = make_snapshot(body.get("reason") or "manual")
-            if not snap.get("ok"):
-                self._send_json(500, {"ok": False, "error": snap.get("error") or "snapshot failed"})
-                return
-            self._send_json(200, {"ok": True, "snapshot": snap, "snapshots": list_snapshots()})
-            return
-        if u.path == "/api/snapshots/restore":
-            if not admin_token_ok(body.get("token") or ""):
-                self._send_json(403, {"ok": False, "error": "invalid backup token"})
-                return
-            if not body.get("confirm"):
-                self._send_json(400, {"ok": False, "error": "ต้องยืนยันการกู้คืน (confirm: true)"})
-                return
-            try:
-                make_snapshot("before-snapshot-restore")
-                result = restore_snapshot(body.get("name") or "")
-            except Exception as e:
-                self._send_json(400, {"ok": False, "error": _clip(str(e), 400)})
-                return
-            self._send_json(200, result)
-            return
-        if u.path in ("/api/storage/sync", "/api/storage/pull"):
-            if not admin_token_ok(body.get("token") or ""):
-                self._send_json(403, {"ok": False, "error": "invalid backup token"})
-                return
-            if u.path == "/api/storage/sync":
-                result = remote_push_all()
-            else:
-                make_snapshot("before-pull")
-                result = remote_pull_all()
-            self._send_json(200, result)
-            return
-        if u.path == "/api/learn/config":
-            cfg = learning_update(body)
-            self._send_json(200, {"ok": True, "config": learning_public_config(), "saved": cfg})
-            return
-        if u.path == "/api/learn":
-            topic = _clip(body.get("topic") or "", 160)
-            topics = body.get("topics") if isinstance(body.get("topics"), list) else []
-            rotate = bool(body.get("rotate"))
-            count = int(body.get("count") or 1)
-            if rotate:
-                job = create_learn_job(rotate=True, count=max(1, min(count, 3)), reason="manual")
-            else:
-                wanted = [topic] if topic else []
-                wanted.extend([_clip(str(x), 160) for x in topics])
-                wanted = [x for x in wanted if x]
-                if not wanted:
-                    self._send_json(400, {"ok": False, "error": "missing topic"})
-                    return
-                job = create_learn_job(wanted, reason="manual")
-            if not job:
-                self._send_json(409, {"ok": False, "error": "มีงานเรียนรู้กำลังทำงานอยู่ หรือไม่มีหัวข้อ"})
-                return
-            self._send_json(200, {"ok": True, "id": job["id"], "status": job["status"], "topics": job["topics"]})
-            return
-        if u.path == "/api/learn/once":
-            topic = _clip(body.get("topic") or body.get("q") or "", 160)
-            if not topic:
-                self._send_json(400, {"ok": False, "error": "missing topic"})
-                return
-            try:
-                entry = learn_one(topic)
-                watch_mark(topic, entry)
-                try:
-                    expand_from_entry(entry)
-                except Exception:
-                    pass
-                cfg = load_learning()
-                cfg["last_run"] = int(time.time())
-                cfg["last_topic"] = topic
-                cfg["last_status"] = "ok"
-                save_learning(cfg)
-                add_learn_history({"reason": "once", "topics": [topic], "learned": [topic], "errors": [], "status": "ok"})
-                self._send_json(200, {"ok": True, "entry": entry, "total": knowledge_count()})
-            except Exception as e:
-                add_learn_history({"reason": "once", "topics": [topic], "learned": [], "errors": [topic], "status": "error"})
-                self._send_json(500, {"ok": False, "error": _clip(str(e), 500)})
-            return
-        if u.path == "/api/video":
-            if Image is None or not FFMPEG:
-                self._send_json(500, {"ok": False, "error": "video engine not available; run pip install -r requirements.txt"})
-                return
-            topic = _clip(body.get("topic") or "", 160)
-            if not topic and not body.get("script"):
-                self._send_json(400, {"ok": False, "error": "missing topic"})
-                return
-            job = create_video_job(body)
-            self._send_json(200, {"ok": True, "id": job["id"], "status": job["status"]})
-            return
-        self._send_json(404, {"ok": False, "error": "not found"})
-
-
-class Server(ThreadingHTTPServer):
-    allow_reuse_address = True
-
-
-if __name__ == "__main__":
-    os.chdir(BASE_DIR)
-    if remote_enabled():
-        try:
-            boot = remote_pull_all()
-            print("Remote storage:", boot.get("restored") or "nothing to restore")
-        except Exception as e:
-            print("Remote storage unavailable:", str(e)[:120])
-    # Bootstrap: if knowledge was lost (Render restart / fresh install), learn immediately
-    try:
-        if knowledge_count() == 0:
-            boot_job = create_learn_job(rotate=True, count=int(load_learning().get("learn_count") or 3), reason="bootstrap")
-            print("Bootstrap learning:", boot_job.get("id") if boot_job else "queued/skipped")
-    except Exception as e:
-        print("Bootstrap learning failed:", str(e)[:120])
-    # Bootstrap child learning: if the child has no knowledge, elders teach at once
-    try:
-        if DEV_BRAIN and DEV_BRAIN.stats().get("facts", 0) < 5:
-            import curriculum as _CUR
-            _c, _pairs = _CUR.pick(3, 0)
-            for _d, _t in _pairs:
-                lesson = elder_teach("%s: %s" % (_d, _t))
-                if lesson:
-                    DEV_BRAIN.experience(lesson, "elder_teacher")
-            # human anatomy + music genres knowledge
-            if HUMAN_ART:
-                DEV_BRAIN.experience("สรีระมนุษย์: สัดส่วนหัวต่อตัว 1:7.5 ตาอยู่กึ่งกลางใบหน้า", "elder_teacher")
-                DEV_BRAIN.experience("สีผิวมนุษย์มีหลายโทน ตั้งแต่ very_light ถึง deep", "elder_teacher")
-                DEV_BRAIN.experience("ทรงผมมีหลายแบบ: straight, wavy, curly, braids", "elder_teacher")
-                DEV_BRAIN.experience("แสงถ่ายภาพ: Rembrandt เงาสามเหลี่ยม, soft นุ่ม, backlight ขอบแสง", "elder_teacher")
-                for _g, _info in HUMAN_ART.GENRES.items():
-                    DEV_BRAIN.experience("แนวเพลง " + _g + " จังหวะ " + str(_info["bpm"]) +
-                                         " บันไดเสียง " + _info["scale"] + " อารมณ์ " + _info["mood"], "elder_teacher")
-            DEV_BRAIN.grow()
-            if remote_enabled():
-                remote_push("dev_brain", DEV_BRAIN.snapshot())
-            print("Child bootstrap learning: facts", DEV_BRAIN.stats().get("facts"))
-    except Exception as e:
-        print("Child bootstrap failed:", str(e)[:120])
-    threading.Thread(target=learn_scheduler, daemon=True).start()
-    threading.Thread(target=self_improve_scheduler, daemon=True).start()
-    threading.Thread(target=jarvis_loop, daemon=True).start()
-    threading.Thread(target=autonomy_dispatch_loop, daemon=True).start()
-    # Self-thinking pulse: observe -> wonder -> reason -> critique -> learn.
-    try:
-        if AUTO_MIND:
-            started_am = AUTO_MIND.start()
-            print("Autonomous thinking:", "on" if started_am.get("ok") else str(started_am.get("error"))[:80])
-    except Exception as e:
-        print("Autonomous thinking failed to start:", str(e)[:120])
-    # First improvement round immediately on every process start.
-    try:
-        if SI:
-            SI.cycle()
-    except Exception:
-        pass
-    with Server(("", PORT), Handler) as s:
-        print(f"Zyphere COMPLETE21: http://localhost:{PORT}")
-        print("Autonomous learning: every %.0f h (configurable in the Knowledge panel)" % (load_learning().get("interval_hours") or 6))
-        print("Watchlist:", len(load_watch().get("topics") or []), "topic(s); remote KV:", "on" if remote_enabled() else "off")
-        if Image is None or not FFMPEG:
-            print("WARNING: video engine missing. Run: pip install -r requirements.txt")
-        elif not os.environ.get("PORT"):
-            try:
-                import webbrowser
-                webbrowser.open(f"http://localhost:{PORT}")
-            except Exception:
-                pass
-        s.serve_forever()
