@@ -774,6 +774,8 @@ body.busy .logo .lg .blades,body.busy .a.busy .lg .blades{
 <div class="status" id="memStatus"></div>
 <div class="status" id="learnStatus"></div>
 <button class="sb new" id="knowOpenBtn" style="justify-content:center;margin-top:8px">คลังความรู้ / การเรียนรู้</button>
+<button class="sb new" id="longTaskBtn" style="justify-content:center;margin-top:8px">งานยาว / เขียนหนังสือ (ครบวงจร)</button>
+<div id="longTaskStatus" style="font-size:12px;opacity:.8;margin-top:6px;white-space:pre-wrap"></div>
 <button class="sb new" id="testBtn" style="justify-content:center;margin-top:12px">ทดสอบเสียงพูด</button>
 <div style="display:flex;gap:8px;margin-top:10px"><button class="sb go" id="doneBtn" style="justify-content:center">เสร็จแล้ว</button><button class="sb new" id="wipeBtn" style="justify-content:center;color:#ef4444">ลบแชททั้งหมด</button></div>
 <button class="sb new" id="wipeMemBtn" style="justify-content:center;color:#ef4444;margin-top:8px">ล้างความจำที่สะสมไว้</button>
@@ -1962,6 +1964,46 @@ async function checkNewKnowledge(){if(!localBase()||getK('zy_brief')!=='0')retur
   if((it.updated_at||it.created_at||0)>seen){setK('zy_know_seen',String(it.updated_at||it.created_at));if(seen>0)setTimeout(()=>toast('ไซเฟอร์เรียนรู้เรื่องใหม่: '+(it.title||it.topic)),1200)}
  }catch(e){}
 }
+
+
+async function startLongTask(){
+ const task=prompt('พิมพ์งานที่ต้องการให้ Zyphere เขียน (เช่น: เขียนหนังสือ 10 หน้าเรื่อง AI เพื่อธุรกิจ):','');
+ if(!task) return;
+ const pagesRaw=prompt('จำนวนหน้า (ค่าเริ่มต้น 10):','10');
+ const pages=Math.max(1,Math.min(100,parseInt(pagesRaw||'10',10)||10));
+ const st=$('longTaskStatus'); if(st) st.textContent='กำลังเริ่มงาน...';
+ try{
+  const j=await api('/api/task/run',{method:'POST',body:JSON.stringify({task,pages,background:true,min_chars_per_page:1800,style:'professional-longform-author-thai'})});
+  if(!j.ok||!j.job_id){ if(st) st.textContent='เริ่มงานไม่สำเร็จ: '+(j.error||'unknown'); return; }
+  const jid=j.job_id; if(st) st.textContent='เริ่มแล้ว job: '+jid+' (กำลังเขียน...)';
+  await pollLongTask(jid);
+ }catch(e){ if(st) st.textContent='ผิดพลาด: '+redact(e.message||String(e)); }
+}
+async function pollLongTask(jobId){
+ const st=$('longTaskStatus');
+ for(let i=0;i<600;i++){
+  await new Promise(r=>setTimeout(r,3000));
+  try{
+   const j=await api('/api/task/job?job_id='+encodeURIComponent(jobId));
+   const job=j.job||{};
+   const status=job.status||'unknown';
+   const done=job.pages_done||0; const req=job.pages_requested||'?'; const chars=(job.total_chars|| (job.result&&job.result.total_chars) || 0);
+   const bookPath = job.book_html_path || (job.result&&job.result.book_html_path) || '';
+   if(st) st.textContent='job '+jobId+'\nสถานะ: '+status+'\nหน้า: '+done+'/'+req+'  ตัวอักษร: '+chars+(bookPath?'\nพร้อมเปิดหนังสือ/อ่านออกเสียงได้':'');
+   if(status==='done'||status==='done_with_issues'||status==='error'||status==='cancelled'){
+    if(status==='done'||status==='done_with_issues'){
+     const open=confirm('งานเสร็จแล้ว ('+status+'). เปิดหน้าหนังสือแบบอ่านง่าย/อ่านออกเสียงไหม?');
+     if(open) window.open(localBase()+'/api/book/preview?job_id='+encodeURIComponent(jobId),'_blank','noopener');
+    } else {
+     toast('งานจบด้วยสถานะ: '+status);
+    }
+    return;
+   }
+  }catch(e){ if(st) st.textContent='กำลังรอ... ('+redact(e.message||String(e))+')'; }
+ }
+ if(st) st.textContent='หมดเวลารอตรวจสถานะ (งานอาจยังทำอยู่) job: '+jobId;
+}
+$('longTaskBtn').onclick=startLongTask;
 $('knowOpenBtn').onclick=openKnow;$('kClose').onclick=closeKnow;
 $('learnGo').onclick=()=>learnStart($('learnTopic').value,false);
 $('learnNext').onclick=()=>learnStart('',true);
