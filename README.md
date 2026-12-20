@@ -199,7 +199,7 @@ UNSPLASH_ACCESS_KEY=...
 ## การ deploy บน Render
 
 - **Build Command**: `pip install -r requirements.txt`
-- **Start Command**: `python app.py`
+- **Start Command**: `python app.py` (`app.py` มี `main()` ที่เปิด HTTP server จริงบน `$PORT` และเริ่ม autonomous mind ตาม `AUTONOMOUS_THINKING`)
 - **Instance Type**: Free
 - หลัง deploy เปิด URL ของบริการ แล้วตั้งค่าคีย์ AI ในแอป
 - ไม่ต้องตั้งค่า `PORT` เอง (Render กำหนดให้ และ `app.py` รองรับอยู่แล้ว)
