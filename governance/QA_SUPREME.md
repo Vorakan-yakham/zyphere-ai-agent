@@ -7,7 +7,7 @@
 - ผู้รับผิดชอบ: วิศวกรกราฟิก
 
 ## ตา: contrast/balance ผ่าน — ผ่าน
-- {'contrast_ratio': 4.07, 'balance': 0.91, 'hue_buckets': 25, 'ok': True}
+- {'contrast_ratio': 9.37, 'balance': 0.94, 'hue_buckets': 31, 'ok': True}
 - ผู้รับผิดชอบ: วิศวกรกราฟิก
 
 ## หู: เสียงมีจริง ไม่เงียบ — ผ่าน
