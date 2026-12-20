@@ -18,7 +18,9 @@ Run:
 Then open http://localhost:8000
 """
 import asyncio
+import platform
 import html
+from functools import partial
 import json
 import os
 import re
@@ -1227,6 +1229,31 @@ def save_mem(data):
 def _clip(text, n):
     text = re.sub(r"\s+", " ", (text or "")).strip()
     return text[:n]
+
+
+def _fresh_search_queries(q):
+    """Build real search query variants for current-info questions.
+
+    Thai questions often return no Wikipedia/DuckDuckGo hit. We keep the
+    original question first and add a simplified Latin-keyword query derived
+    from the same question — never an invented source or answer.
+    """
+    q = _clip(q, 220)
+    out = [q] if q else []
+    year = str(time.gmtime().tm_year)
+    latin = re.findall(r"[A-Za-z][A-Za-z0-9+.#-]{1,}", q)
+    if latin:
+        keys = list(dict.fromkeys(x.lower() for x in latin))
+        out.append((_clip(" ".join(keys[:6]), 120) + " latest " + year).strip())
+    if re.search(r"(?i)\bAI\b|เอไอ|ปัญญาประดิษฐ์", q) and "artificial intelligence" not in q.lower():
+        out.append("artificial intelligence latest news " + year)
+    seen, uniq = set(), []
+    for x in out:
+        k = x.lower()
+        if k and k not in seen:
+            seen.add(k)
+            uniq.append(x)
+    return uniq[:3]
 
 
 def _dedupe_append(lst, item, key_fields, limit=120):
@@ -5415,13 +5442,23 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, TOOLS.list() if TOOLS else {"ok": False, "error": "unavailable"})
             return
         if u.path == "/api/multi-agent/status":
+            prov = {}
+            try:
+                from brain_ensemble import load_keys, MODELS
+                ks = load_keys(); prov = {"configured": sorted(list(ks.keys())), "models": {k:(MODELS.get(k) or [])[:2] for k in ks.keys()}}
+            except Exception:
+                prov = {"configured": []}
             self._send_json(200, {
                 "ok": True,
+                "version": 23,
+                "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "build": {"python": platform.python_version()},
                 "multi_agent": MULTI_AGENT.status() if MULTI_AGENT else {"ok": False, "error": "unavailable"},
                 "external_knowledge": EXT_KNOWLEDGE.status() if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"},
                 "advanced_reasoning": ADV_REASON.status() if ADV_REASON else {"ok": False, "error": "unavailable"},
                 "autonomous_thinking": AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"},
                 "one_shot_task": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
+                "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False, "error": "unavailable"},
                 "longform_writing": {
                     "ok": True,
                     "enabled": True,
@@ -5438,6 +5475,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "server_engine": "edge-tts" if edge_tts else "browser-only",
                 },
                 "eval": EVAL_HARNESS.status() if EVAL_HARNESS else {"ok": False, "error": "unavailable"},
+                "providers": prov,
+                "web_evidence": {"ok": bool(EXT_KNOWLEDGE), "fresh_query_detection": True, "sources_in_response": bool(EXT_KNOWLEDGE)},
             })
             return
         if u.path == "/api/autonomous/status":
@@ -6210,11 +6249,28 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, JARVIS.presence_note() if JARVIS else {"ok": False, "error": "unavailable"})
             return
         if u.path == "/api/health":
-            self._send_json(200, {
+            def _provider_status():
+                out = {"configured": [], "local": False, "ollama_url": bool(os.environ.get("OLLAMA_URL", "").strip())}
+                try:
+                    from brain_ensemble import load_keys, MODELS
+                    ks = load_keys()
+                    out["configured"] = sorted(list(ks.keys()))
+                    out["local"] = "ollama" in ks
+                    out["models"] = {k: (MODELS.get(k) or [])[:2] for k in out["configured"]}
+                except Exception:
+                    out["configured"] = [k for k in ["groq","openrouter","gemini","ollama"] if os.environ.get((k.upper()+"_API_KEY") if k!="ollama" else "OLLAMA_URL")]
+                return out
+            prov = _provider_status()
+            status = {
                 "ok": True,
                 "name": "zyphere",
-                "version": 22,
-                "features": ["search", "fetch", "memory", "tts", "images", "video", "learn", "knowledge", "watch", "briefing", "backup", "restore", "remote_kv", "stt", "critique", "feedback", "languages", "craft", "goals", "one_shot_task", "book_reader", "longform_writing"],
+                "version": 23,
+                "build": {
+                    "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    "python": platform.python_version(),
+                },
+                "features": ["search", "fetch", "memory", "tts", "images", "video", "learn", "knowledge", "watch", "briefing", "backup", "restore", "remote_kv", "stt", "critique", "feedback", "languages", "craft", "goals", "one_shot_task", "book_reader", "longform_writing", "self_brain", "web_evidence", "status"],
+                "web_evidence": {"ok": bool(EXT_KNOWLEDGE), "fresh_query_detection": True, "sources_in_response": bool(EXT_KNOWLEDGE)},
                 "image_sources": ["openverse", "wikimedia", "pexels", "pixabay", "unsplash"],
                 "video": bool(Image and FFMPEG),
                 "knowledge_count": knowledge_count(),
@@ -6223,18 +6279,39 @@ class Handler(SimpleHTTPRequestHandler):
                 "book_reader": {"ok": True, "read_aloud": True, "preview": "/api/book/preview", "typeset": "/api/book/typeset"},
                 "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
                 "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False, "error": "unavailable"},
+                "autonomous": AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"},
+                "providers": prov,
                 "storage": {
                     "remote": remote_enabled(),
                     "backup_token": bool(os.environ.get("BACKUP_TOKEN", "").strip()),
                 },
                 "learning": {
                     "topics": len(CURRICULUM),
-                    "server_llm": bool(
-                        os.environ.get("GROQ_API_KEY")
-                        or os.environ.get("OPENROUTER_API_KEY")
-                        or os.environ.get("GEMINI_API_KEY")
-                    ),
+                    "server_llm": bool(prov.get("configured")),
                 },
+            }
+            self._send_json(200, status)
+            return
+        if u.path == "/api/status":
+            # lightweight transparency endpoint for UI/ops
+            prov = {}
+            try:
+                from brain_ensemble import load_keys, MODELS
+                ks = load_keys()
+                prov = {"configured": sorted(list(ks.keys())), "models": {k:(MODELS.get(k) or [])[:2] for k in ks.keys()}, "ollama_url_set": bool(os.environ.get("OLLAMA_URL","").strip())}
+            except Exception:
+                prov = {"configured": [], "models": {}, "ollama_url_set": bool(os.environ.get("OLLAMA_URL","").strip())}
+            self._send_json(200, {
+                "ok": True,
+                "name": "zyphere",
+                "version": 23,
+                "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "providers": prov,
+                "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "web_evidence": bool(EXT_KNOWLEDGE)},
+                "web_evidence": {"ok": bool(EXT_KNOWLEDGE), "fresh_query_detection": True, "sources_in_response": bool(EXT_KNOWLEDGE)},
+                "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False},
+                "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False},
+                "autonomous": {"enabled": bool(AUTO_MIND and AUTO_MIND.enabled)} if AUTO_MIND else {"enabled": False},
             })
             return
         return super().do_GET()
@@ -7430,6 +7507,67 @@ class Handler(SimpleHTTPRequestHandler):
                 pass
             self._send_json(200, res)
             return
+        if u.path == "/api/agent/run":
+            # Transparent multi-step agent loop: plan -> gather evidence -> reason -> answer.
+            task = str(body.get("task") or body.get("prompt") or body.get("q") or body.get("query") or "").strip()
+            if not task:
+                self._send_json(400, {"ok": False, "error": "missing task"}); return
+            if SAFETY:
+                try:
+                    dec = SAFETY.evaluate(task, "agent_run")
+                    if dec.get("decision") == "BLOCK":
+                        self._send_json(403, {"ok": False, "error": dec.get("message","blocked"), "safety": True}); return
+                except Exception:
+                    pass
+            steps = []
+            evidence = []
+            ctx_parts = []
+            steps.append({"step":"plan","ok":True,"detail":"analyze task, gather evidence, reason, compose verified answer"})
+            # gather evidence
+            try:
+                if EXT_KNOWLEDGE:
+                    sr = None
+                    for q in _fresh_search_queries(task):
+                        sr = EXT_KNOWLEDGE.search_web(q, n=5)
+                        if not (sr and sr.get("ok") and sr.get("results")) and hasattr(EXT_KNOWLEDGE, "search_wikipedia"):
+                            sr = EXT_KNOWLEDGE.search_wikipedia(q, n=3)
+                        if sr and sr.get("results"):
+                            if isinstance(sr, dict):
+                                sr.setdefault("query", q)
+                            break
+                    if sr and sr.get("results"):
+                        evidence = [{"title":_clip(x.get("title") or "source",160),"url":_clip(x.get("url") or x.get("link") or "",500),"snippet":_clip(x.get("snippet") or x.get("text") or "",280)} for x in (sr.get("results") or [])[:5] if isinstance(x,dict)]
+                        for i,x in enumerate(evidence,1):
+                            ctx_parts.append(f"[{i}] {x['title']}\nURL: {x['url']}\nSnippet: {x['snippet']}")
+                    steps.append({"step":"evidence","ok":True,"count":len(evidence)})
+                else:
+                    steps.append({"step":"evidence","ok":False,"error":"external knowledge unavailable"})
+            except Exception as e:
+                steps.append({"step":"evidence","ok":False,"error":_clip(str(e),120)})
+            # reason/compose
+            answer = ""
+            res = {}
+            try:
+                from brain_ensemble import ensemble
+                sys_p = "คุณคือ Zyphere agent ที่ทำงานแบบเป็นขั้นตอนและซื่อสัตย์ ห้ามเดาหลักฐาน ห้ามแต่งตัวเลข/แหล่งที่มา ถ้าหลักฐานไม่พอให้บอกชัด"
+                if ctx_parts:
+                    sys_p += "\n\n[WEB EVIDENCE]\n" + "\n\n".join(ctx_parts) + "\n\nให้ตอบโดยอ้างอิงหลักฐานที่มี และใส่ส่วน 'แหล่งอ้างอิง' พร้อม URL ที่ใช้จริง"
+                messages=[{"role":"system","content":sys_p},{"role":"user","content":_clip(task,6000)}]
+                res = ensemble(messages) or {}
+                answer = str(res.get("text") or "")
+                steps.append({"step":"compose","ok":bool(res.get("ok")), "sources": res.get("sources",[])})
+            except Exception as e:
+                steps.append({"step":"compose","ok":False,"error":_clip(str(e),120)})
+            if evidence and "http" not in (answer or "") and "แหล่งอ้างอิง" not in (answer or ""):
+                answer = (answer or "").rstrip() + "\n\nแหล่งอ้างอิง:\n" + "\n".join([f"[{i}] {x['title']} - {x['url']}" for i,x in enumerate(evidence,1)])
+            out = {"ok": bool((answer or "").strip()), "task": _clip(task,300), "answer": _clip(answer,24000), "steps": steps, "evidence": evidence, "query_used": _clip((sr or {}).get("query") or (sr or {}).get("source") or "",220), "status":{"version":23, "providers": (res.get("sources") or [])}}
+            try:
+                if SELF_BRAIN and out["ok"]:
+                    SELF_BRAIN.remember_experience(kind="agent_run", title=_clip(task,120), lesson=_clip(answer,800), outcome="answered", source="api_agent_run", confidence=0.7, meta={"evidence_count":len(evidence)})
+            except Exception:
+                pass
+            self._send_json(200 if out["ok"] else 502, out)
+            return
         if u.path == "/api/do":
             # Universal command endpoint: tell Zyphere what to do in one call.
             action = str(body.get("action") or body.get("mode") or "").strip().lower()
@@ -8034,9 +8172,39 @@ class Handler(SimpleHTTPRequestHandler):
                 import live_context as LC
                 fresh = LC.context()
                 if fresh:
-                    sys_p = (fresh + "\n\n" + sys_p)[:7000]
+                    sys_p = (fresh + "\n\n" + sys_p)[:9000]
             except Exception:
                 pass
+            # Fresh/current-info questions: fetch web evidence with sources.
+            web_evidence = None
+            try:
+                _FRESH_RE = re.compile(r"(ล่าสุด|ตอนนี้|ปัจจุบัน|วันนี้|เมื่อวาน|ปีนี้|ข่าว|ราคา|อัปเดต|อัพเดต|update|current|latest|today|now|recent|news|price|status|release|version)", re.IGNORECASE)
+                wants_fresh = bool(_FRESH_RE.search(last_text or "")) or bool(body.get("fresh"))
+                if wants_fresh and EXT_KNOWLEDGE and last_text:
+                    for q in _fresh_search_queries(last_text):
+                        web_evidence = EXT_KNOWLEDGE.search_web(q, n=5)
+                        if not (web_evidence and web_evidence.get("ok") and web_evidence.get("results")):
+                            web_evidence = EXT_KNOWLEDGE.search_wikipedia(q, n=3) if hasattr(EXT_KNOWLEDGE, "search_wikipedia") else web_evidence
+                        if web_evidence and web_evidence.get("results"):
+                            if isinstance(web_evidence, dict):
+                                web_evidence.setdefault("query", q)
+                            break
+                    if web_evidence and web_evidence.get("results"):
+                        lines = []
+                        for i, it in enumerate((web_evidence.get("results") or [])[:5], 1):
+                            title = _clip(it.get("title") or "source", 120)
+                            link = _clip(it.get("url") or it.get("link") or "", 300)
+                            snip = _clip(it.get("snippet") or it.get("text") or "", 280)
+                            lines.append(f"[{i}] {title}\nURL: {link}\nSnippet: {snip}")
+                        evidence_block = (
+                            "[REAL-TIME WEB EVIDENCE - use these sources; do not guess. "
+                            "Answer in Thai when question is Thai. Mention uncertainty if evidence is weak. "
+                            "Include a short 'แหล่งอ้างอิง' list with URLs used.]\n"
+                            + "\n\n".join(lines)
+                        )
+                        sys_p = (evidence_block + "\n\n" + sys_p)[:12000]
+            except Exception:
+                web_evidence = None
             # Story/longform modes: detected requests get a HARD directive at
             # the very front (survives RAG/feedback/live-context injection).
             story_mode = _story_directive(last_text, 2200)
@@ -8067,6 +8235,36 @@ class Handler(SimpleHTTPRequestHandler):
                                 {"ok": False, "error": res.get("error") or "no AI keys configured"})
                 return
             answer_text = res.get("text", "")
+            # Attach real evidence metadata (never fake sources)
+            evidence_meta = None
+            try:
+                if web_evidence and isinstance(web_evidence, dict) and web_evidence.get("results"):
+                    evidence_meta = {
+                        "ok": True,
+                        "query": _clip(last_text, 220),
+                        "query_used": _clip(web_evidence.get("query") or web_evidence.get("source") or "", 220),
+                        "collected_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                        "sources": [
+                            {
+                                "title": _clip(it.get("title") or "source", 160),
+                                "url": _clip(it.get("url") or it.get("link") or "", 500),
+                                "snippet": _clip(it.get("snippet") or it.get("text") or "", 280),
+                            }
+                            for it in (web_evidence.get("results") or [])[:5]
+                            if isinstance(it, dict) and (it.get("url") or it.get("link"))
+                        ],
+                    }
+                    if evidence_meta["sources"]:
+                        # keep answer honest: append compact source list if model omitted it
+                        if "http" not in (answer_text or "") and "แหล่งอ้างอิง" not in (answer_text or ""):
+                            lines = ["", "", "แหล่งอ้างอิง (ตรวจสอบล่าสุด " + evidence_meta["collected_at"] + "):"]
+                            for sidx, src in enumerate(evidence_meta["sources"], 1):
+                                lines.append(f"[{sidx}] {src['title']} - {src['url']}")
+                            answer_text = (answer_text or "").rstrip() + "\n".join(lines)
+                    else:
+                        evidence_meta = None
+            except Exception:
+                evidence_meta = None
             corrections = None
             if SELFCORRECT:
                 try:
@@ -8125,9 +8323,73 @@ class Handler(SimpleHTTPRequestHandler):
                     )
             except Exception:
                 pass
-            self._send_json(200, {"ok": True, "text": answer_text, "offline": False,
-                                  "sources": res.get("sources", []),
-                                  "synthesized": res.get("synthesized", False),
-                                  "intent": (intent or {}).get("intent") if intent else None,
-                                  "rag_hits": (rag_info or {}).get("hits") if rag_info else 0,
-                                  "self_corrected": corrections})
+            payload = {"ok": True, "text": answer_text, "offline": False,
+                       "sources": res.get("sources", []),
+                       "synthesized": res.get("synthesized", False),
+                       "intent": (intent or {}).get("intent") if intent else None,
+                       "rag_hits": (rag_info or {}).get("hits") if rag_info else 0,
+                       "self_corrected": corrections,
+                       "status": {"version": 23, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
+            if evidence_meta:
+                payload["evidence"] = evidence_meta
+            self._send_json(200, payload)
+
+
+def _env_bool(name, default=False):
+    value = str(os.environ.get(name, "")).strip().lower()
+    if not value:
+        return bool(default)
+    return value in ("1", "true", "yes", "on")
+
+
+def main():
+    """Start the real HTTP server.
+
+    `python app.py` is the documented Render start command, so this entrypoint
+    must exist; otherwise the app looks deployed but serves nothing.
+    Background loops are opt-in except the offline autonomous mind, which is
+    enabled by AUTONOMOUS_THINKING (default on).
+    """
+    os.chdir(BASE_DIR)
+    try:
+        if AUTO_MIND and AUTO_MIND.enabled:
+            started = AUTO_MIND.start()
+            print("autonomous_thinking=" + str(started.get("started") or started.get("already_running") or False), flush=True)
+    except Exception as e:
+        print("autonomous_thinking_error=" + _clip(str(e), 160), flush=True)
+    try:
+        if IMPROVE_CFG.get("enabled") and _env_bool("ZYPHER_SELF_IMPROVE", False):
+            threading.Thread(target=self_improve_scheduler, daemon=True,
+                             name="zyphere-self-improve").start()
+    except Exception:
+        pass
+    try:
+        if _env_bool("ZYPHER_LEARN_SCHEDULER", False):
+            threading.Thread(target=learn_scheduler, daemon=True,
+                             name="zyphere-learn").start()
+    except Exception:
+        pass
+    try:
+        if _env_bool("ZYPHER_AUTONOMY_DISPATCH", False):
+            threading.Thread(target=autonomy_dispatch_loop, daemon=True,
+                             name="zyphere-autonomy-dispatch").start()
+    except Exception:
+        pass
+    try:
+        if _env_bool("ZYPHER_JARVIS_LOOP", False):
+            threading.Thread(target=jarvis_loop, daemon=True,
+                             name="zyphere-jarvis").start()
+    except Exception:
+        pass
+    httpd = ThreadingHTTPServer(("0.0.0.0", PORT), partial(Handler, directory=BASE_DIR))
+    print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=23", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()
