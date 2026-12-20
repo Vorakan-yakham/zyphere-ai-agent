@@ -6,7 +6,7 @@ KEEP=17 · FIX=1 · UNKNOWN=0
 |---|---|---|---|
 | backend /api/health | KEEP | HTTP 200 {"ok": true, "name": "zyphere", "version": 23, "build": {"time_utc": "2026-12-20 | นักตรวจสอบระบบ |
 | backend /api/brain/status | KEEP | HTTP 200 {"ok": true, "providers": ["groq", "openrouter", "gemini", "hf"], "enabled": tru | นักตรวจสอบระบบ |
-| backend /api/council/autonomous/status | KEEP | HTTP 200 {"ok": true, "busy": false, "last": {"t": 1797789687, "ok": true, "products": 31 | นักตรวจสอบระบบ |
+| backend /api/council/autonomous/status | KEEP | HTTP 200 {"ok": true, "busy": false, "last": {"t": 1797800520, "ok": true, "products": 31 | นักตรวจสอบระบบ |
 | backend /api/supervisors/status | KEEP | HTTP 200 {"ok": true, "count": 10, "rounds": 0, "last": [], "log": []} | นักตรวจสอบระบบ |
 | backend /api/conversation/status | KEEP | HTTP 200 {"ok": true, "lessons": 13, "corrections": 13, "recent": [{"t": 1795006257, "use | นักตรวจสอบระบบ |
 | backend /api/media/capabilities | KEEP | HTTP 200 {"ok": true, "capabilities": {"mp3_tts": true, "mp4_video": true, "metadata": tr | นักตรวจสอบระบบ |

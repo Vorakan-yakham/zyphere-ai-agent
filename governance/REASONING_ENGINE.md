@@ -8,7 +8,7 @@
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
 - เครื่องมือที่เลือก: **cross_ask** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["cross_ask", 0.573], ["poster_studio", 0.453], ["cover_designer", 0.41], ["revenue_autopilot", 0.393], ["image_quality_loop", 0.392]]
+- การให้คะแนน: [["cross_ask", 0.545], ["revenue_autopilot", 0.451], ["wish_cycle", 0.421], ["storefront_rebuild", 0.385], ["department_scouts", 0.28]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**

@@ -1,15 +1,10 @@
 # เครื่องยนต์ความรู้ — เรียนรู้เพิ่มทุก รอบ
 
-ก่อน: 8 หัวข้อ / 21 ข้อเท็จจริง
-หลัง: 51 หัวข้อ / 222 ข้อเท็จจริง
+ก่อน: 6 หัวข้อ / 15 ข้อเท็จจริง
+หลัง: 51 หัวข้อ / 228 ข้อเท็จจริง
 
 | หัวข้อที่เรียนรู้ใหม่ | แหล่ง | facts |
 |---|---|---|
-| พยัญชนะไทย | OpenAlex | 3 |
-| สระไทย | OpenAlex | 3 |
-| วรรณยุกต์ไทย | OpenAlex | 3 |
-| การประสมคำ | OpenAlex | 3 |
-| โครงสร้างประโยค | OpenAlex | 3 |
 | ย่อหน้า | OpenAlex | 3 |
 | บทความ | OpenAlex | 3 |
 | wave function | OpenAlex, arXiv | 6 |
@@ -30,6 +25,11 @@
 | entropy | OpenAlex | 3 |
 | heat engine | OpenAlex | 3 |
 | laws of thermodynamics | OpenAlex | 3 |
+| Maxwell equations | OpenAlex | 3 |
+| fields | OpenAlex | 3 |
+| waves | OpenAlex, Wikidata, Wikipedia | 9 |
+| refraction | OpenAlex | 3 |
+| interference | OpenAlex | 3 |
 
 ความรู้ในสมอง Zyphere: 33 รายการ · รอบเติบโตที่ 1
 
