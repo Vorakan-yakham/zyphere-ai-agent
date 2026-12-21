@@ -7,8 +7,8 @@
 
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
-- เครื่องมือที่เลือก: **cover_designer** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["cover_designer", 0.497], ["storefront_rebuild", 0.411], ["future_roadmap", 0.371], ["cross_ask", 0.242], ["wish_cycle", 0.237]]
+- เครื่องมือที่เลือก: **storefront_rebuild** (จากคะแนนความเชื่อ + exploration)
+- การให้คะแนน: [["storefront_rebuild", 0.449], ["qa_supreme", 0.376], ["future_roadmap", 0.363], ["autonomous_scout", 0.284], ["wish_cycle", 0.25]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**
