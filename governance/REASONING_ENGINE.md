@@ -8,7 +8,7 @@
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
 - เครื่องมือที่เลือก: **storefront_rebuild** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["storefront_rebuild", 0.536], ["department_scouts", 0.43], ["wish_cycle", 0.324], ["cross_ask", 0.323], ["qa_supreme", 0.319]]
+- การให้คะแนน: [["storefront_rebuild", 0.485], ["image_quality_loop", 0.457], ["revenue_autopilot", 0.421], ["poster_studio", 0.419], ["cover_designer", 0.307]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**
