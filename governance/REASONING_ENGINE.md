@@ -3,16 +3,16 @@
 รอบ: 6
 
 ## สถานะก่อนคิด
-{"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 0, "brain": 1, "revenue": 6, "quality": 17}
+{"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 12, "brain": 1, "revenue": 6, "quality": 17}
 
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
 - เครื่องมือที่เลือก: **storefront_rebuild** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["storefront_rebuild", 0.449], ["qa_supreme", 0.376], ["future_roadmap", 0.363], ["autonomous_scout", 0.284], ["wish_cycle", 0.25]]
+- การให้คะแนน: [["storefront_rebuild", 0.536], ["department_scouts", 0.43], ["wish_cycle", 0.324], ["cross_ask", 0.323], ["qa_supreme", 0.319]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**
 - ok: True
-- สถานะหลัง: {"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 0, "brain": 1, "revenue": 6, "quality": 17}
+- สถานะหลัง: {"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 12, "brain": 1, "revenue": 6, "quality": 17}
 
 เลือกเป้าหมายที่แย่ที่สุดเอง → เลือกเครื่องมือจากผลที่เคยได้จริง → วัดผล → ปรับน้ำหนักความเชื่อ

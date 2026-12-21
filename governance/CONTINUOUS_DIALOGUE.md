@@ -1,6 +1,6 @@
 # บทสนทนาต่อเนื่องของทีม Zyphere
 
-อัปเดตล่าสุด 2026-12-21 03:07:15
+อัปเดตล่าสุด 2026-12-21 10:04:36
 
 ### [STANDING ORDER] ผู้พัฒนา (คำสั่งถาวร)
 ผู้พัฒนา: ยังไม่พอใจผลงานกราฟฟิก/วิดีโอ ยังไม่ถึง JARVIS — ทุกแผนกช่วยกันคิด หาเทคโนโลยีใหม่มาใช้ ผมไม่ต้องสั่งอีก
@@ -54,7 +54,7 @@
 เทคโนโลยีใหม่สำหรับพัฒนา: Optimization of Artifact Free Image Upscaling Using Genetic Algorithm https://openalex.org/W3148694142
 
 ### [NEW TECH] Tech Radar
-เทคโนโลยีใหม่สำหรับพัฒนา: Deep Video Frame Interpolation Using Cyclic Frame Generation https://doi.org/10.1609/aaai.v33i01.33018794
+เทคโนโลยีใหม่สำหรับพัฒนา: Efficient Neural Audio Synthesis https://doi.org/10.48550/arxiv.1802.08435
 
 ### [WORKING] ระบบ
 WORKING × 6 รอบสนทนา — ทุกแผนกตอบและถามต่อแล้ว รอบถัดไปจะเริ่มใหม่โดยอัตโนมัติ
