@@ -78,13 +78,21 @@ class AutonomousMind:
                                         else os.environ.get("AUTONOMOUS_INITIAL_DELAY_SEC", "0") or 0))
         self.max_cycles = int(max_cycles if max_cycles is not None
                               else os.environ.get("AUTONOMOUS_MAX_CYCLES", "0") or 0)
-        self.max_questions = max(1, int(max_questions or
-                                        os.environ.get("AUTONOMOUS_QUESTIONS_PER_CYCLE", "3") or 3))
+        self.max_questions = max(1, min(10, int(max_questions or os.environ.get("AUTONOMOUS_MAX_QUESTIONS", os.environ.get("AUTONOMOUS_QUESTIONS_PER_CYCLE", "3")) or 3)))
         self.confidence_min = float(confidence_min if confidence_min is not None
                                     else os.environ.get("AUTONOMOUS_CONFIDENCE_MIN", "0.55") or 0.55)
         self.critique_min = float(critique_min if critique_min is not None
                                   else os.environ.get("AUTONOMOUS_CRITIQUE_MIN", "60") or 60)
         self.learn_enabled = _env_bool("AUTONOMOUS_LEARN", True)
+        self._min_interval = max(15, int(os.environ.get("AUTONOMOUS_MIN_INTERVAL_SEC", "30") or 30))
+        self._max_interval = max(self.interval, int(os.environ.get("AUTONOMOUS_MAX_INTERVAL_SEC", "900") or 900))
+        self._departments = [d.strip() for d in os.environ.get(
+            "AUTONOMOUS_DEPARTMENTS",
+            "news,technology,law,safety,writing,system_quality,knowledge,product"
+        ).split(",") if d.strip()] or ["news", "technology", "law", "safety", "writing", "system_quality"]
+        self._dept_index = 0
+        self._dept_stats = {d: {"runs": 0, "learned": 0, "last_confidence": None, "last_topic": None, "last_at": None} for d in self._departments}
+        self.last_eval = None
 
         self._lock = threading.RLock()
         self._stop = threading.Event()
@@ -105,11 +113,15 @@ class AutonomousMind:
                 "enabled": self.enabled,
                 "running": bool(self.running and self._thread and self._thread.is_alive()),
                 "interval_sec": self.interval,
+                "min_interval_sec": self._min_interval,
+                "max_interval_sec": self._max_interval,
                 "initial_delay_sec": self.initial_delay,
                 "max_cycles": self.max_cycles,
                 "questions_per_cycle": self.max_questions,
                 "use_llm": self.use_llm,
                 "sources": self.sources,
+                "departments": list(self._departments),
+                "department_stats": {k: dict(v) for k, v in self._dept_stats.items()},
                 "learn_enabled": self.learn_enabled,
                 "confidence_min": self.confidence_min,
                 "critique_min": self.critique_min,
@@ -117,6 +129,7 @@ class AutonomousMind:
                 "queued_questions": len(self._queue),
                 "history": list(self._history)[-5:],
                 "last_cycle": self.last_cycle,
+                "last_eval": self.last_eval,
                 "components": {
                     "multi_agent": bool(self.multi_agent),
                     "reasoning": bool(self.reasoning),
@@ -125,7 +138,7 @@ class AutonomousMind:
                     "observe": callable(self.observe_fn),
                     "learn": callable(self.learn_fn),
                 },
-                "version": "autonomous-thinking-1.0",
+                "version": "autonomous-thinking-1.1",
             }
 
     # --------------------------------------------------------------- trigger
@@ -312,19 +325,19 @@ class AutonomousMind:
         try:
             cache = self._discover_cache or {}
             if now - float(cache.get("t") or 0) < float(getattr(self, "_discover_every", 1800)) and cache.get("items"):
-                return list(cache.get("items") or [])[:6]
+                return list(cache.get("items") or [])[:8]
         except Exception:
             pass
         topics = []
         seen = set()
-        def add(topic, question=None, priority=5):
+        def add(topic, question=None, priority=5, kind="web_discovery"):
             t = _clip(topic, 200)
             k = _topic_key(t)
             if not t or len(t) < 6 or k in seen:
                 return
             seen.add(k)
-            topics.append({"topic": t, "question": _clip(question or ("ค้นหาและสรุปข้อเท็จจริงที่ตรวจสอบได้เรื่อง: " + t), 1200),
-                           "priority": priority, "kind": "web_discovery"})
+            topics.append({"topic": t, "question": _clip(question or ("???????????????????????????????????????????????: " + t), 1200),
+                           "priority": priority, "kind": kind})
 
         # Wikipedia random + trending/current events (no key)
         try:
@@ -336,35 +349,36 @@ class AutonomousMind:
                 title = _clip(j.get("title") or j.get("displaytitle"), 200)
                 desc = _clip(j.get("description") or j.get("extract"), 240)
                 if title:
-                    add(title, "ค้นข้อมูลจากแหล่งน่าเชื่อถือและสรุปความรู้ที่ตรวจสอบได้เรื่อง: %s. บริบท: %s" % (title, desc), 5)
-            # featured/trending feed gives fresh topics
-            now = time.gmtime()
-            url = "https://en.wikipedia.org/api/rest_v1/feed/featured/%04d/%02d/%02d" % (now.tm_year, now.tm_mon, now.tm_mday)
+                    add(title, f"????????????????????????????? {title} ??????????????? ????????????????: {desc}", 5, "wikipedia_discovery")
+            nowg = time.gmtime()
+            url = "https://en.wikipedia.org/api/rest_v1/feed/featured/%04d/%02d/%02d" % (nowg.tm_year, nowg.tm_mon, nowg.tm_mday)
             r2 = requests.get(url, headers=headers, timeout=10)
             if r2.ok:
                 j = r2.json() if r2.content else {}
-                for item in (j.get("mostread", {}).get("articles") or [])[:5]:
+                for item in (j.get("mostread", {}).get("articles") or [])[:6]:
                     title = _clip(item.get("title") or item.get("displaytitle"), 200)
                     desc = _clip(item.get("description") or item.get("extract"), 200)
                     if title:
-                        add(title, "หัวข้อนี้กำลังถูกอ่านมากบน Wikipedia วันนี้ สรุปข้อเท็จจริงสำคัญที่ตรวจสอบได้: %s. บริบท: %s" % (title, desc), 6)
+                        add(title, f"?????????????????????????? Wikipedia: {title}. ?????????????????????????????????????????????: {desc}", 6, "wikipedia_trending")
                 tfa = j.get("tfa") or {}
                 if tfa.get("title"):
-                    add(_clip(tfa.get("title"), 200), "สรุปความรู้สำคัญแบบตรวจสอบได้จากหัวข้อเด่นวันนี้: " + _clip(tfa.get("title"), 200), 5)
+                    add(_clip(tfa.get("title"), 200), "??????????????????????????????????????????: " + _clip(tfa.get("title"), 200), 5, "wikipedia_featured")
         except Exception:
             pass
 
         # lightweight web search discovery via existing hub (duckduckgo/open sources) if available
         try:
             if self.knowledge and hasattr(self.knowledge, "search_all"):
-                probe = self.knowledge.search_all("latest important technology science world event", n=3, sources=["web", "wikipedia"])
-                for item in ((probe or {}).get("results") or [])[:4]:
-                    title = _clip(item.get("title") or item.get("text"), 180)
-                    if title:
-                        add(title, "ค้นหาแหล่งอ้างอิงเพิ่มเติมและสรุปข้อเท็จจริงที่ตรวจสอบได้เรื่อง: " + title, 5)
+                for probe_q in ["latest important technology science world event", "AI safety law latest updates", "Thailand technology news today"]:
+                    probe = self.knowledge.search_all(probe_q, n=3, sources=["web", "wikipedia"])
+                    for item in ((probe or {}).get("results") or [])[:4]:
+                        title = _clip(item.get("title") or item.get("text"), 180)
+                        if title:
+                            add(title, "?????????????????????????????????????????????????????: " + title, 5, "web_discovery")
         except Exception:
             pass
-        out = topics[:6]
+        # dedupe/rank and keep top-N
+        out = sorted(topics, key=lambda x: -float(x.get("priority") or 0))[:8]
         try:
             self._discover_cache = {"t": time.time(), "items": out}
         except Exception:
@@ -417,18 +431,38 @@ class AutonomousMind:
         started = time.time()
         obs = self._observe()
 
+        dept = None
         if focus:
             if isinstance(focus, dict):
                 topic = _clip(focus.get("topic") or focus.get("title") or focus.get("question"), 200)
                 question = _clip(focus.get("question") or focus.get("text") or topic, 1200)
                 kind = _clip(focus.get("kind") or "manual", 40)
+                dept = _clip(focus.get("department") or focus.get("dept"), 40) or None
             else:
                 topic = _clip(focus, 200)
                 question, kind = topic, "manual"
             selected = [{"topic": topic, "question": question, "kind": kind,
-                         "priority": 99, "topic_key": _topic_key(topic)}]
+                         "priority": 99, "topic_key": _topic_key(topic), "department": dept}]
         else:
+            # Department round-robin focus (separates learning responsibility by domain).
+            if self._departments:
+                dept = self._departments[self._dept_index % len(self._departments)]
+                self._dept_index = (self._dept_index + 1) % len(self._departments)
+            templates = {
+                "news": "????????/?????????????????????? {t} ??????????????? ????????????????????????????????????????????????",
+                "technology": "?????????/AI ?????? {t} ??????????????????? ????????????? Zyphere ??????????????????????",
+                "law": "??????/???????????????????????? {t} ????????????????? (?????????????????????????????????? ???????????????????)",
+                "safety": "?????????????????????????/??????????? {t} ??????? ???????????? Zyphere ????????????????",
+                "writing": "????????????????????????????? Zyphere ?????? {t} ????????? ??????? ???????? ????????????????",
+                "system_quality": "?????????????????? Zyphere ?????? {t} ??????? ??????????/?????????????????????????",
+                "knowledge": "??????????????????????????????? {t} ??????? ??????????????????????????????????????",
+                "product": "?????????????????????? Zyphere ?????? {t} ?????????????????????????????",
+            }
             selected = self._candidates(obs)
+            if dept:
+                base_topic = _clip((selected[0].get("topic") if selected else "Zyphere autonomous learning"), 160)
+                q = templates.get(dept, "?????????????????????????????????????? {t} ????????????").format(t=base_topic)
+                selected.insert(0, {"topic": f"[{dept}] {base_topic}", "question": _clip(q, 1200), "kind": "department", "priority": 10, "topic_key": _topic_key(dept+":"+base_topic), "department": dept})
 
         n = max(1, int(max_questions or self.max_questions))
         selected = selected[:n]
@@ -439,12 +473,11 @@ class AutonomousMind:
         do_learn = self.learn_enabled if learn is None else bool(learn)
 
         if not selected:
-            result = {"ok": True, "thoughts": [], "learned": [],
-                      "note": "ยังไม่มีเป้าหมาย/หัวข้อที่ต้องคิด — รอการสังเกตหรือเพิ่ม queue"}
+            result = {"ok": True, "thoughts": [], "learned": [], "department": dept,
+                      "note": "no candidate topic right now; queued topics or next discovery cycle will be used"}
             with self._lock:
                 self.last_cycle = self._summarise([])
             return result
-
         if not self.multi_agent:
             return {"ok": False, "error": "multi-agent unavailable"}
 
@@ -490,12 +523,12 @@ class AutonomousMind:
                 "open_questions": checks,
                 "reflection": {
                     "accepted": accepted,
-                    "reason": ("ผ่านเกณฑ์ความเชื่อมั่น/การวิจารณ์" if accepted else
-                               "ยังไม่ผ่านเกณฑ์ — เก็บเป็นคำถามเปิดไว้รอบหน้า"),
+                    "reason": ("accepted: confidence/critique passed" if accepted else "not accepted: needs stronger evidence or revision"),
                     "next_checks": checks,
                     "must_fix": list((res.get("critique") or {}).get("must_fix") or []),
                 },
                 "trace_steps": len(res.get("trace") or []),
+                "department": dept or c.get("department"),
             })
 
             if accepted and not checks:
@@ -512,17 +545,18 @@ class AutonomousMind:
                             "snippet": _clip(ev.get("snippet") or ev.get("text") or ev.get("summary") or "", 400),
                         })
                 entry = {
-                    "topic": _clip("คิดเอง: " + topic, 160),
+                    "topic": _clip("autonomous: " + topic, 160),
                     "summary": answer[:1600],
                     "points": checks[:5] or [_clip(answer, 240)],
                     "source": "autonomous-mind",
-                    "tags": ["autonomous", item["kind"]],
+                    "tags": ["autonomous", item["kind"], dept] if dept else ["autonomous", item["kind"]],
                     "reliability": "B" if conf >= 0.75 else "C",
                     "confidence": conf,
                     "question": question,
                     "critique_score": item["critique_score"],
                     "evidence": evidence,
                     "next_steps": checks[:5],
+                    "department": dept or c.get("department"),
                 }
                 try:
                     self._learning = True
@@ -554,12 +588,54 @@ class AutonomousMind:
             "learned": learned_all,
             "use_llm": use_llm,
             "sources": sources,
+            "department": dept,
+            "departments": list(self._departments),
         })
+        # per-department learning stats (verifiable)
+        if dept:
+            st = self._dept_stats.setdefault(dept, {"runs": 0, "learned": 0, "last_confidence": None, "last_topic": None, "last_at": None})
+            st["runs"] = int(st.get("runs") or 0) + 1
+            st["learned"] = int(st.get("learned") or 0) + len(learned_all)
+            confs = [float(t.get("confidence") or 0) for t in thoughts if isinstance(t, dict) and t.get("ok")]
+            st["last_confidence"] = round(sum(confs)/len(confs), 3) if confs else st.get("last_confidence")
+            st["last_topic"] = (thoughts[0].get("topic") if thoughts else None) or st.get("last_topic")
+            st["last_at"] = int(time.time())
+            st["last_accepted"] = int(summary.get("accepted") or 0)
+            summary["department_stats"] = dict(st)
+        # self-eval after cycle (verifiable, lightweight) -> feed back into next policy
+        eval_out = {
+            "ok": True,
+            "t": int(time.time()),
+            "department": dept,
+            "thoughts": len(thoughts),
+            "accepted": int(summary.get("accepted") or 0),
+            "learned": len(learned_all),
+            "avg_confidence": round(sum(float(t.get("confidence") or 0) for t in thoughts if isinstance(t, dict) and t.get("ok")) / max(1, len([t for t in thoughts if isinstance(t, dict) and t.get("ok")])), 3),
+        }
+        # adaptive pace + bounded policy nudge
+        accepted = int(summary.get("accepted") or 0)
+        learned_n = len(learned_all)
+        if accepted > 0 or learned_n > 0:
+            next_interval = self._min_interval
+            # productive: allow slightly more questions next cycles (bounded)
+            self.max_questions = min(10, max(self.max_questions, min(5, self.max_questions + 1)))
+            eval_out["policy"] = "productive_speed_up"
+        elif len(thoughts) == 0:
+            next_interval = min(self._max_interval, max(self.interval, self._min_interval * 2))
+            eval_out["policy"] = "idle_slow_down"
+        else:
+            next_interval = min(self._max_interval, max(self.interval, int(self.interval * 1.5)))
+            # not productive: be a bit stricter and narrower to improve quality
+            self.max_questions = max(1, min(self.max_questions, 3))
+            eval_out["policy"] = "low_yield_tighten"
+        summary["next_interval_sec"] = int(next_interval)
+        summary["self_eval"] = eval_out
+        self.last_eval = eval_out
         with self._lock:
             self.last_cycle = summary
             self._history.append({"t": summary["t"], "thoughts": summary["thoughts"],
                                   "accepted": summary["accepted"], "learned": summary["learned"],
-                                  "topics": summary["topics"]})
+                                  "topics": summary["topics"], "department": dept})
         return summary
 
     # --------------------------------------------------------------- runner
@@ -568,7 +644,7 @@ class AutonomousMind:
         with self._lock:
             self.running = True
         limit = self.max_cycles if max_cycles is None else int(max_cycles or 0)
-        interval = max(30, int(interval or self.interval))
+        base_interval = max(self._min_interval, int(interval or self.interval))
         delay = self.initial_delay if initial_delay is None else max(0, int(initial_delay or 0))
         if delay and self._stop.wait(delay):
             with self._lock:
@@ -583,14 +659,23 @@ class AutonomousMind:
             if limit > 0 and ran >= limit:
                 break
             try:
-                self.cycle()
+                res = self.cycle()
             except Exception as e:
+                res = {"ok": False, "error": _clip(e, 200), "t": int(time.time())}
                 with self._lock:
-                    self.last_cycle = {"ok": False, "error": _clip(e, 200), "t": int(time.time())}
+                    self.last_cycle = res
             ran += 1
             with self._lock:
                 self.cycles += 1
-            if event.wait(interval):
+            # Adaptive interval (bounded) so system speeds up when learning is productive.
+            wait_sec = base_interval
+            try:
+                ni = int((res or {}).get("next_interval_sec") or 0)
+                if ni > 0:
+                    wait_sec = max(self._min_interval, min(self._max_interval, ni))
+            except Exception:
+                wait_sec = base_interval
+            if event.wait(wait_sec):
                 break
         with self._lock:
             self.running = False
