@@ -323,17 +323,26 @@ try:
         except Exception:
             conf_v = 0.0
         evidence = entry.get("evidence") or []
-        if conf_v < 0.45 and len(evidence) < 1:
-            return {"ok": False, "skipped": "low_confidence_no_evidence"}
+        evidence_urls = []
+        for ev in (evidence or [])[:8]:
+            if isinstance(ev, dict):
+                u = str(ev.get("url") or "").strip()
+                if u and u not in evidence_urls:
+                    evidence_urls.append(u)
+        # stronger gate: need some evidence or higher confidence; never store empty lesson
+        summary = _clip(entry.get("summary") or entry.get("answer") or "", 1800)
+        if (conf_v < 0.55 and len(evidence_urls) < 1) or len(summary) < 40:
+            return {"ok": False, "skipped": "low_confidence_or_missing_evidence"}
         safe = {
             "topic": _clip(entry.get("topic") or "autonomous", 200),
-            "summary": _clip(entry.get("summary") or entry.get("answer") or "", 1800),
+            "summary": summary,
             "source": _clip(entry.get("source") or "autonomous_thinking", 120),
             "confidence": conf_v,
             "question": _clip(entry.get("question") or "", 500),
             "evidence": [e for e in evidence[:5] if isinstance(e, dict)],
             "critique_score": entry.get("critique_score"),
             "next_steps": entry.get("next_steps") or [],
+            "department": _clip(entry.get("department") or "", 60),
         }
         saved = add_knowledge(safe)
         try:
@@ -349,9 +358,9 @@ try:
                     lesson=safe.get("summary") or "",
                     outcome="verified",
                     source=safe.get("source") or "autonomous",
-                    evidence=[(ev.get("url") or ev.get("title") or ev.get("snippet") or "") for ev in (safe.get("evidence") or [])],
+                    evidence=evidence_urls or [(ev.get("title") or ev.get("snippet") or "") for ev in (safe.get("evidence") or [])],
                     confidence=conf_v,
-                    meta={"question": safe.get("question"), "critique_score": safe.get("critique_score")}
+                    meta={"question": safe.get("question"), "critique_score": safe.get("critique_score"), "department": safe.get("department")}
                 )
         except Exception:
             pass
@@ -7806,6 +7815,20 @@ class Handler(SimpleHTTPRequestHandler):
                 body.get("focus") or body.get("problem"), mq,
                 body.get("use_llm"), body.get("sources"), body.get("learn"),
             ) if AUTO_MIND else {"ok": False, "error": "unavailable"}
+            # Post-cycle self-eval record (verifiable) when cycle ran.
+            try:
+                if isinstance(res, dict) and res.get("ok") and SELF_BRAIN:
+                    SELF_BRAIN.record_eval({
+                        "question": "autonomous cycle " + str((res.get("department") or "")),
+                        "answer": _clip(str((res.get("topics") or [""])[0] if res.get("topics") else (res.get("note") or "")), 200),
+                        "passed": int(res.get("accepted") or 0) > 0 or len(res.get("learned") or []) > 0,
+                        "score": int(res.get("accepted") or 0),
+                        "max_score": max(1, int(res.get("thoughts") or 0)),
+                        "source": "autonomous_cycle",
+                        "meta": {"department": res.get("department"), "learned": len(res.get("learned") or []), "elapsed_ms": res.get("elapsed_ms"), "self_eval": res.get("self_eval")},
+                    })
+            except Exception:
+                pass
             self._send_json(200 if res.get("ok") else 400, res)
             return
         if u.path == "/api/autonomous/start":
