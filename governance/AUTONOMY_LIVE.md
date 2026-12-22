@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2026-12-21T20:06:32.501315Z
+เวลา: 2026-12-22T02:09:17.462500Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -29,8 +29,8 @@
 | revenue_auto | {"ok": true, "summary": {}} |
 | samples | {"ok": true, "summary": {}} |
 | typeset | {"ok": true, "summary": {}} |
-| ebook_complete | {"ok": true, "summary": {"books": 0}} |
-| ebook | {"ok": false, "summary": {}} |
+| ebook_complete | {"ok": true, "summary": {"books": 6}} |
+| ebook | {"ok": true, "summary": {}} |
 | ebook_editor | {"ok": false, "summary": {}} |
 | differentiation | {"ok": true, "summary": {}} |
 | council_briefing | {"ok": true, "summary": {}} |
@@ -39,7 +39,7 @@
 | solver | {"ok": true, "summary": {}} |
 | devices | {"ok": false, "summary": {}} |
 | knowledge | {"ok": true, "summary": {}} |
-| disciplines | {"ok": true, "summary": {"count": 6}} |
+| disciplines | {"ok": true, "summary": {"count": 3}} |
 | brain | {"ok": true, "summary": {"round": 1}} |
 | imagination | {"ok": true, "summary": {}} |
 | media | {"ok": true, "summary": {"status": "both"}} |
@@ -49,16 +49,16 @@
 | uiaudit | {"ok": true, "summary": {}} |
 | storetest | {"ok": false, "summary": {}} |
 | progress | {"ok": true, "summary": {"idle": 12}} |
-| design | {"ok": false, "summary": {}} |
-| it_review | {"ok": false, "summary": {}} |
+| design | {"ok": true, "summary": {}} |
+| it_review | {"ok": true, "summary": {}} |
 | security | {"ok": true, "summary": {}} |
-| qa | {"ok": true, "summary": {"keep": 10, "fix": 8}} |
+| qa | {"ok": true, "summary": {"keep": 17, "fix": 1}} |
 | jarvis | {"ok": true, "summary": {}} |
 | learner | {"ok": true, "summary": {"sources": 10}} |
 | radar | {"ok": true, "summary": {}} |
 | modernize | {"ok": true, "summary": {}} |
 | next_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse1 | {"ok": false, "fix": null, "keep": null} |
+| reasoning_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | pagefix_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | selfnudge_pulse1 | {"ok": true, "fix": null, "keep": null} |
@@ -82,14 +82,14 @@
 | samples_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse1 | {"ok": false, "fix": null, "keep": null} |
+| ebook_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | editor_pulse1 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | uiaudit_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | storetest_pulse1 | {"ok": false, "error": "f-string: single '}' is not allowed (store.py, line 464)"} |
 | progress_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| design_pulse1 | {"ok": false, "fix": null, "keep": null} |
+| design_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | security_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | jarvis_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | learner_pulse1 | {"ok": true, "fix": null, "keep": null} |
@@ -121,7 +121,7 @@
 | samples_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse2 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse2 | {"ok": false, "fix": null, "keep": null} |
+| ebook_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | editor_pulse2 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse2 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse2 | {"ok": true, "fix": null, "keep": null} |
@@ -160,7 +160,7 @@
 | samples_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse3 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse3 | {"ok": false, "fix": null, "keep": null} |
+| ebook_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | editor_pulse3 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse3 | {"ok": true, "fix": null, "keep": null} |
@@ -175,7 +175,7 @@
 | modernize_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | it_review_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | next_pulse4 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse4 | {"ok": true, "fix": null, "keep": null} |
+| reasoning_pulse4 | {"ok": false, "fix": null, "keep": null} |
 | pagefix_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | selfnudge_pulse4 | {"ok": true, "fix": null, "keep": null} |
@@ -199,7 +199,7 @@
 | samples_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse4 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse4 | {"ok": false, "fix": null, "keep": null} |
+| ebook_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | editor_pulse4 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse4 | {"ok": true, "fix": null, "keep": null} |

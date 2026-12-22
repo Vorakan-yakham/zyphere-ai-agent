@@ -1,6 +1,6 @@
 # Autonomous Scout — ออกไปดูโลกเอง ไม่รอใครป้อน
 
-แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, HackerNews, Openverse, GitHub
+แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, arXiv, HackerNews, Openverse, GitHub
 
 ## สิ่งที่โลกำลังทำ (ตัวอย่างจริง)
 
@@ -14,8 +14,8 @@
 - Visual Design Principles for Usable Interfaces
 - Teaching Visual Design Principles for Computer Science Students
 - Analysis on visual design principles of a webpage
-- Formal Methods Theater
-- Japan's smartphone act at one year: app fees fall, 4% switched browser or search
+- Long-Horizon Analog Design Bench: Benchmarking Agents on Hours-Long Analog and Mixed-Signal Circuit Design Tasks
+- A Generic Fundus Image Enhancement Network Boosted by Frequency Self-supervised Representation Learning
 
 ## คำสั่งพัฒนาที่ระบบตั้งขึ้นเอง
 

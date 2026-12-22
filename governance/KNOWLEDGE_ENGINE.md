@@ -1,11 +1,10 @@
 # เครื่องยนต์ความรู้ — เรียนรู้เพิ่มทุก รอบ
 
-ก่อน: 10 หัวข้อ / 34 ข้อเท็จจริง
-หลัง: 51 หัวข้อ / 219 ข้อเท็จจริง
+ก่อน: 11 หัวข้อ / 44 ข้อเท็จจริง
+หลัง: 51 หัวข้อ / 218 ข้อเท็จจริง
 
 | หัวข้อที่เรียนรู้ใหม่ | แหล่ง | facts |
 |---|---|---|
-| superposition | OpenAlex, arXiv | 6 |
 | Bell state | OpenAlex, arXiv | 6 |
 | nonlocality | OpenAlex, arXiv | 6 |
 | teleportation | OpenAlex, arXiv | 6 |
@@ -23,14 +22,19 @@
 | laws of thermodynamics | OpenAlex | 3 |
 | Maxwell equations | OpenAlex | 3 |
 | fields | OpenAlex | 3 |
-| waves | OpenAlex, Wikipedia | 4 |
-| refraction | OpenAlex, Wikipedia | 4 |
+| waves | OpenAlex | 3 |
+| refraction | OpenAlex | 3 |
 | interference | OpenAlex | 3 |
 | diffraction | OpenAlex | 3 |
 | telescope | OpenAlex | 3 |
 | spectroscopy | OpenAlex | 3 |
 | photometry | OpenAlex | 3 |
+| stellar lifecycle | OpenAlex | 3 |
 
-ความรู้ในสมอง Zyphere: 13 รายการ · รอบเติบโตที่ 1
+ความรู้ในสมอง Zyphere: 33 รายการ · รอบเติบโตที่ 1
 
 - QA ยังมีจุดไม่ผ่าน → ran
+
+- ภาพยังพัฒนาได้อีก → ran
+
+- วิดีโอยังพัฒนาได้อีก → ran
