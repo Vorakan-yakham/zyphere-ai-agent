@@ -8210,6 +8210,32 @@ class Handler(SimpleHTTPRequestHandler):
             # the very front (survives RAG/feedback/live-context injection).
             story_mode = _story_directive(last_text, 2200)
             longform_mode = _longform_directive(last_text, 8000)
+            # Long-form book/article requests: route to one-shot runner so we don't
+            # return a short Q&A draft. This gives plan/write/verify/save/report.
+            if longform_mode and ONE_SHOT and len(str(last_text or "").strip()) >= 12:
+                _followup = bool(re.search(r"(เพิ่ม|แก้|ต่อจากเดิม|ปรับ|สรุปสั้น|ย่อ|แปล|เปลี่ยนชื่อ|แก้ไข)", str(last_text or ""), re.I)) and len(str(last_text or "").strip()) < 80
+                if not _followup:
+                    try:
+                        pages = 10
+                        # keep book-size requests meaningful but bounded
+                        if re.search(r"(หนังสือ|ตำรา|คู่มือ|e-?book|textbook|manual)", str(last_text or ""), re.I):
+                            pages = 12
+                        resj = ONE_SHOT.start(last_text, pages=pages, min_chars_per_page=1800, outline=None, style="professional-longform-author-thai")
+                    except Exception as e:
+                        resj = {"ok": False, "error": _clip(str(e), 160)}
+                    if isinstance(resj, dict) and resj.get("ok"):
+                        jid = resj.get("job_id")
+                        msg = (
+                            f"รับงานเขียนแบบยาวแล้ว (one-shot job: {jid})\n\n"
+                            f"ระบบจะทำตามขั้น: PLAN → WRITE PAGE 1..{resj.get('pages_requested', pages)} → VERIFY → REPAIR → SAVE → REPORT\n"
+                            f"สถานะเริ่มต้น: {resj.get('status')}\n"
+                            f"ขั้นต่ำต่อหน้า: {resj.get('min_chars_per_page', 1800)} ตัวอักษร\n\n"
+                            f"ติดตามความคืบหน้าที่ปุ่ม \"งานยาว/เขียนหนังสือ (ครบวงจร)\" หรือ API `/api/task/job?job_id={jid}`\n"
+                            f"เมื่อเสร็จจะมีไฟล์/ตัวอย่างหนังสือและรายงานว่า complete จริงหรือไม่ (ไม่อ้างว่าเสร็จถ้ายังไม่ครบ)"
+                        )
+                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 23, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
+                        return
+                    # if no keys / unavailable, fall through to normal answer (honest)
             modes = [m for m in (story_mode, longform_mode) if m]
             if modes:
                 sys_p = ("\n\n".join(modes) + "\n\n" + sys_p)[:7000]
