@@ -1,5 +1,5 @@
 # Walkthrough 3D v2
 
-ผ่าน: True · ฉาก 3 · เฟรม 216 · 4K · 11.1 วิ
+ผ่าน: True · ฉาก 3 · เฟรม 216 · 4K · 11.5 วิ
 
 perspective camera rig + motion blur + grade + ambient audio

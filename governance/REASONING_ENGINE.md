@@ -7,8 +7,8 @@
 
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
-- เครื่องมือที่เลือก: **autonomous_scout** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["autonomous_scout", 0.542], ["wish_cycle", 0.511], ["cross_ask", 0.511], ["own_brain", 0.446], ["qa_supreme", 0.408]]
+- เครื่องมือที่เลือก: **poster_studio** (จากคะแนนความเชื่อ + exploration)
+- การให้คะแนน: [["poster_studio", 0.544], ["cross_ask", 0.484], ["qa_supreme", 0.443], ["future_roadmap", 0.41], ["autonomous_scout", 0.341]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**
