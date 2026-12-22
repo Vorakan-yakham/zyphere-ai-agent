@@ -7,12 +7,12 @@
 
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
-- เครื่องมือที่เลือก: **autonomous_scout** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["autonomous_scout", 0.382], ["cover_designer", 0.371], ["wish_cycle", 0.273], ["cross_ask", 0.267], ["storefront_rebuild", 0.22]]
+- เครื่องมือที่เลือก: **department_scouts** (จากคะแนนความเชื่อ + exploration)
+- การให้คะแนน: [["department_scouts", 0.513], ["revenue_autopilot", 0.437], ["qa_supreme", 0.36], ["autonomous_scout", 0.275], ["image_quality_loop", 0.224]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**
 - ok: True
-- สถานะหลัง: {"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 0, "brain": 1, "revenue": 5, "quality": 17}
+- สถานะหลัง: {"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 12, "brain": 1, "revenue": 5, "quality": 17}
 
 เลือกเป้าหมายที่แย่ที่สุดเอง → เลือกเครื่องมือจากผลที่เคยได้จริง → วัดผล → ปรับน้ำหนักความเชื่อ

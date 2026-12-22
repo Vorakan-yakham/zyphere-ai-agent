@@ -1,14 +1,14 @@
 # Autonomous Scout — ออกไปดูโลกเอง ไม่รอใครป้อน
 
-แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, arXiv, HackerNews, Openverse, GitHub
+แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, arXiv, HackerNews, GitHub
 
 ## สิ่งที่โลกำลังทำ (ตัวอย่างจริง)
 
 - Graphic communication
 - Swiss Style (design)
 - Peter Saville (graphic designer)
+- Graphic design
 - Typography
-- Polish School of Posters
 - Visual Design Principles: An Empirical Study of Design Lore
 - The influence of the instruction of visual design principles on improving pre-service teachers’ visual literacy
 - Visual Design Principles for Usable Interfaces
