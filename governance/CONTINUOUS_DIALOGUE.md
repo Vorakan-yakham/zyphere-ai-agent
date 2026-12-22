@@ -1,6 +1,6 @@
 # บทสนทนาต่อเนื่องของทีม Zyphere
 
-อัปเดตล่าสุด 2026-12-22 08:20:13
+อัปเดตล่าสุด 2026-12-22 15:45:44
 
 ### [STANDING ORDER] ผู้พัฒนา (คำสั่งถาวร)
 ผู้พัฒนา: ยังไม่พอใจผลงานกราฟฟิก/วิดีโอ ยังไม่ถึง JARVIS — ทุกแผนกช่วยกันคิด หาเทคโนโลยีใหม่มาใช้ ผมไม่ต้องสั่งอีก
@@ -48,13 +48,13 @@
 แจ้งผล contrast/ความคมที่ต้องปรับ
 
 ### [NEW TECH] Tech Radar
+เทคโนโลยีใหม่สำหรับพัฒนา: Algorithm and VLSI Architecture of Edge-Directed Image Upscaling for 4 https://doi.org/10.1109/tcsvt.2015.2473255
+
+### [NEW TECH] Tech Radar
+เทคโนโลยีใหม่สำหรับพัฒนา: Optimization of Artifact Free Image Upscaling Using Genetic Algorithm https://openalex.org/W3148694142
+
+### [NEW TECH] Tech Radar
 เทคโนโลยีใหม่สำหรับพัฒนา: Deep Video Frame Interpolation Using Cyclic Frame Generation https://doi.org/10.1609/aaai.v33i01.33018794
-
-### [NEW TECH] Tech Radar
-เทคโนโลยีใหม่สำหรับพัฒนา: LumosFlow: Latent Space Motion Generation for Video Frame Interpolatio https://doi.org/10.48550/arxiv.2506.02497
-
-### [NEW TECH] Tech Radar
-เทคโนโลยีใหม่สำหรับพัฒนา: Real‐Time Rendering Techniques with Hardware Tessellation https://doi.org/10.1111/cgf.12714
 
 ### [WORKING] ระบบ
 WORKING × 6 รอบสนทนา — ทุกแผนกตอบและถามต่อแล้ว รอบถัดไปจะเริ่มใหม่โดยอัตโนมัติ

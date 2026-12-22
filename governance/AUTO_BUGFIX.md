@@ -23,7 +23,6 @@
 - collapsed stray }} in ebook_design_team.py
 - collapsed stray }} in superiority.py
 - collapsed stray }} in book_team.py
-- stripped BOM from github_backup.py
 - collapsed stray }} in book_team_v4.py
 - collapsed stray }} in dev_agent.py
 - collapsed stray }} in reasoning_engine.py

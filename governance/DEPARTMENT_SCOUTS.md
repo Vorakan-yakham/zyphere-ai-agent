@@ -13,8 +13,8 @@
 | หัวหน้าฝ่าย | team autonomy management pattern | หาวิธีกระตุ้นทีมโดยไม่ต้องสั่ง — อ้างอิง: Autonomy Corporation |
 | หัวหน้าแผนก | organizational accountability system | หาวิธีวัดผลงานแผนกจริง — อ้างอิง: Accountable care organization |
 | สมอง AI | persistent memory offline ai agent | หาวิธีจำและพัฒนาต่อโดยไม่พึ่ง API — อ้างอิง: Memetic warfare |
-| ดนตรี | music theory songwriting arrangement | ศึกษาโครงสร้างเพลงที่ฟังดี — อ้างอิง: The-Dream production discography |
-| ภาพยนตร์ | film editing continuity character design | ศึกษาความต่อเนื่องของตัวละคร — อ้างอิง: Film editing |
-| บรรณาธิการ | editorial writing plain language thai | ศึกษาการเขียนให้อ่านง่ายและมีชีวิต — อ้างอิง: Sawgoek |
+| ดนตรี | music theory songwriting arrangement | ศึกษาโครงสร้างเพลงที่ฟังดี — อ้างอิง: Let the Music Play |
+| ภาพยนตร์ | film editing continuity character design | ศึกษาความต่อเนื่องของตัวละคร — อ้างอิง: An Attentional Theory of Continuity Editing |
+| บรรณาธิการ | editorial writing plain language thai | ศึกษาการเขียนให้อ่านง่ายและมีชีวิต — อ้างอิง: Teaching Argumentative Writing to Thai Students |
 
 ทุกแผนกต้องออกไปดูงานโลกแล้วนำมาพัฒนาตนเองทุก.rอบ — ห้ามรอป้อน
