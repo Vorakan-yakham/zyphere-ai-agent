@@ -1110,7 +1110,38 @@ return answer;
 }
 
 // markdown & UI
-const md=t=>String(t||'').split('```').map((p,i)=>i%2?'<div class="cb"><button class="cpy" type="button">คัดลอกโค้ด</button><pre><code>'+esc(p.replace(/^[\w+#.-]*\n/,''))+'</code></pre></div>':esc(p).replace(/`([^`\n]+)`/g,'<code>$1</code>')).join('');
+const md=t=>{
+  const inline=s=>esc(s)
+    .replace(/`([^`\n]+)`/g,'<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g,'<em>$1</em>');
+  const blocks=String(t||'').replace(/\r\n/g,'\n').split('```');
+  return blocks.map((p,i)=>{
+    if(i%2){
+      const code=p.replace(/^[\w+#.-]*\n/,'');
+      return '<div class="cb"><button class="cpy" type="button">คัดลอกโค้ด</button><pre><code>'+esc(code)+'</code></pre></div>';
+    }
+    const lines=p.split('\n');
+    let out='', inUl=false, inOl=false, para=[];
+    const closeLists=()=>{if(inUl){out+='</ul>';inUl=false;} if(inOl){out+='</ol>';inOl=false;}};
+    const flushPara=()=>{if(para.length){out+='<p style="margin:0 0 10px;line-height:1.85">'+para.map(inline).join('<br>')+'</p>'; para=[];}};
+    for(let raw of lines){
+      const line=raw.replace(/\s+$/,'');
+      const h=line.match(/^(#{1,3})\s+(.*)$/);
+      const ul=line.match(/^\s*[-*•]\s+(.*)$/);
+      const ol=line.match(/^\s*\d+[.)]\s+(.*)$/);
+      const bq=line.match(/^\s*>\s?(.*)$/);
+      if(h){flushPara(); closeLists(); const lvl=Math.min(4,h[1].length+1); out+='<h'+lvl+' style="margin:14px 0 8px;line-height:1.35">'+inline(h[2])+'</h'+lvl+'>'; continue;}
+      if(ul){flushPara(); if(inOl){out+='</ol>';inOl=false;} if(!inUl){out+='<ul style="margin:6px 0 10px 22px;padding:0">';inUl=true;} out+='<li style="margin:4px 0;line-height:1.75">'+inline(ul[1])+'</li>'; continue;}
+      if(ol){flushPara(); if(inUl){out+='</ul>';inUl=false;} if(!inOl){out+='<ol style="margin:6px 0 10px 22px;padding:0">';inOl=true;} out+='<li style="margin:4px 0;line-height:1.75">'+inline(ol[1])+'</li>'; continue;}
+      if(bq){flushPara(); closeLists(); out+='<blockquote style="margin:8px 0;padding:8px 12px;border-left:3px solid #888;opacity:.95">'+inline(bq[1])+'</blockquote>'; continue;}
+      if(!line.trim()){flushPara(); closeLists(); continue;}
+      closeLists(); para.push(line);
+    }
+    flushPara(); closeLists();
+    return out || '<p style="margin:0;line-height:1.85"></p>';
+  }).join('');
+};
 const plain=t=>String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{1F900}-\u{1F9FF}\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}]/gu,'').replace(/^[\s>*\-_=~`#|•·]+/gm,'').replace(/[-_=*~`#|<>\\\/]{2,}/g,' ').replace(/[*_#`~>|]/g,'').replace(/\s*\n+\s*/g,'\n').replace(/[ \t]{2,}/g,' ').trim();
 function toast(t){const d=document.createElement('div');d.textContent=redact(t);d.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f2430;color:#fff;padding:10px 18px;border-radius:18px;font-size:14px;z-index:99;max-width:90vw;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),7000)}
 
