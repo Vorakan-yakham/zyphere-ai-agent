@@ -2,7 +2,7 @@
 
 - [python_syntax_repaired] ["book_team_v3.py:176 f-string: single '}' is not allowed", "store.py:464 f-string: single '}' is not allowed", "template_designer.py:155 f-string: single '}' is not allowed", "boo
 - [missing_endpoint] ['/api/learn/once', '/api/snapshots/restore', '/api/storage/pull', '/api/storage/sync', '/api/text/polish', '/api/translate']
-- [qa_regression] ['catalogue has exactly 46 unique books', 'prices', 'live /api/store/me gate', 'live my-orders gate', 'live logout reachable']
+- [qa_regression] ['catalogue has exactly 46 unique books', 'prices']
 
 ## Actions
 
@@ -36,4 +36,4 @@
 - collapsed stray }} in thai_language_brain.py
 - collapsed stray }} in academic.py
 - frontend calls missing backend endpoints: /api/learn/once, /api/snapshots/restore, /api/storage/pull, /api/storage/sync
-- QA regression: catalogue has exactly 46 unique books, prices, live /api/store/me gate
+- QA regression: catalogue has exactly 46 unique books, prices

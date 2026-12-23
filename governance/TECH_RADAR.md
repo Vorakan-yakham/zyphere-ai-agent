@@ -22,7 +22,7 @@
 | audio | Neural Audio Synthesis of Musical Notes with WaveNet Autoenc | openalex | https://doi.org/10.48550/arxiv.1704.01279 |
 | design | Variable Typography (Variable Fonts are Here to Stay) | openalex | https://doi.org/10.54664/qaxw6186 |
 | design | Structural and visual aspects of contemporary typography – F | openalex | https://doi.org/10.32591/coas.e-conf.11.01001j |
-| design | Typography and English as a Second Language (ESL) Reading: I | openalex | https://openalex.org/W7111791264 |
+| design | Fuentes variables: Festival anatómico de la tipografía | openalex | https://openalex.org/W7238622526 |
 | render | Survey of Real‐Time Rendering Techniques for Crowds | openalex | https://doi.org/10.1111/j.1467-8659.2005.00844.x |
 | render | Real‐Time Rendering Techniques with Hardware Tessellation | openalex | https://doi.org/10.1111/cgf.12714 |
 | render | GPU-based real-time rendering techniques of massive waving g | openalex | https://openalex.org/W2361537525 |
