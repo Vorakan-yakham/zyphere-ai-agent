@@ -6395,7 +6395,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "version": 23,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "providers": prov,
-                "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "web_evidence": bool(EXT_KNOWLEDGE)},
+                "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "tech_radar": bool(TECH_RADAR), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "web_evidence": bool(EXT_KNOWLEDGE)},
                 "web_evidence": {"ok": bool(EXT_KNOWLEDGE), "fresh_query_detection": True, "sources_in_response": bool(EXT_KNOWLEDGE)},
                 "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False},
                 "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False},
