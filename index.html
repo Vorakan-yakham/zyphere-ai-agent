@@ -774,7 +774,11 @@ body.busy .logo .lg .blades,body.busy .a.busy .lg .blades{
 <div class="status" id="memStatus"></div>
 <div class="status" id="learnStatus"></div>
 <button class="sb new" id="knowOpenBtn" style="justify-content:center;margin-top:8px">คลังความรู้ / การเรียนรู้</button>
-<button class="sb new" id="longTaskBtn" style="justify-content:center;margin-top:8px">งานยาว / เขียนหนังสือ (ครบวงจร)</button><button id="statusBtn" class="btn ghost" title="Show system status">สถานะระบบ</button><button id="agentBtn" class="btn ghost" title="Run transparent agent loop">ทำงานแบบ Agent</button>
+<button class="sb new" id="longTaskBtn" style="justify-content:center;margin-top:8px">?????? / ???????????? (???????)</button>
+<button id="statusBtn" class="btn ghost" title="Show system status">?????????</button>
+<button id="agentBtn" class="btn ghost" title="Run transparent agent loop">???????? Agent</button>
+<button class="sb new" id="radarBtn" style="justify-content:center;margin-top:8px">Tech Radar (??????????)</button>
+<button class="sb new" id="digestBtn" style="justify-content:center;margin-top:8px">Digest ????????????????</button>
 <div id="longTaskStatus" style="font-size:12px;opacity:.8;margin-top:6px;white-space:pre-wrap"></div>
 <button class="sb new" id="testBtn" style="justify-content:center;margin-top:12px">ทดสอบเสียงพูด</button>
 <div style="display:flex;gap:8px;margin-top:10px"><button class="sb go" id="doneBtn" style="justify-content:center">เสร็จแล้ว</button><button class="sb new" id="wipeBtn" style="justify-content:center;color:#ef4444">ลบแชททั้งหมด</button></div>
@@ -907,6 +911,75 @@ const RENDER_URL='https://zyphere-ai-agent.onrender.com';
 const localBase=()=>(getK('zy_ttsurl')||backendBase||(/^(localhost|127\.)/.test(location.hostname)?location.origin:RENDER_URL)).replace(/\/$/,'');
 async function detectBackend(){try{if(getK('zy_ttsurl'))return;const r=await fetch(location.origin+'/api/health',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.name==='zyphere')backendBase=location.origin}}catch(e){} if(!backendBase&&!/^(localhost|127\.)/.test(location.hostname))backendBase=RENDER_URL;try{const st=await api('/api/tts/status');if(st&&st.server_engine==='browser-only'&&getK('zy_ttse_lock')!=='1'){setK('zy_ttse','b');if($('ttse'))$('ttse').value='b'}}catch(e){}}
 async function api(path,opt){const base=localBase();if(!base)throw new Error('ต้องรันผ่าน python app.py เพื่อใช้ฟังก์ชันนี้');const r=await fetch(base+path,{headers:{'Content-Type':'application/json'},...(opt||{})});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+async function loadStatusPanel(){
+  if(!localBase()) return;
+  try{
+    const [st,rb,im,rad] = await Promise.all([
+      api('/api/status').catch(()=>null),
+      api('/api/self-brain/status').catch(()=>null),
+      api('/api/improve/status').catch(()=>null),
+      api('/api/tech-radar/status').catch(()=>null)
+    ]);
+    const parts=[];
+    if(st){
+      const prov=(st.providers&&st.providers.configured||[]).join(',')||'none';
+      parts.push(`v${st.version||'?'} providers:${prov} auto:${!!(st.features&&st.features.autonomous)} self_brain:${!!(st.features&&st.features.self_brain)}`);
+    }
+    if(rb&&rb.memory){parts.push(`brain exp:${rb.memory.experiences||0} skills:${rb.memory.skills||0} evals:${rb.memory.evals||0}`)}
+    if(im){parts.push(`improve rounds:${im.rounds||0}`)}
+    if(rad){parts.push(`tech-radar runs:${rad.runs||0} pending:${rad.pending_proposals||0}`)}
+    const el=$('longTaskStatus'); if(el && parts.length){el.textContent=parts.join(' | ')}
+    window.__zyStatus={st,rb,im,rad};
+  }catch(e){}
+}
+async function runTechRadar(){
+  if(!localBase()) return toast('??????? python app.py ????');
+  toast('???????? Tech Radar...');
+  try{
+    const r=await api('/api/tech-radar/run',{method:'POST',body:JSON.stringify({limit:8})});
+    const items=(r.new_items||[]).slice(0,5).map(x=>`- ${x.title||''} ${(x.url?`(${x.url})`:'')}`).join('
+');
+    const props=(r.proposals_created||[]).slice(0,5).map(x=>`- [${x.status}] ${x.topic||''}`).join('
+');
+    bubble({r:'assistant',c:`## Tech Radar (??????????)
+??????: ${(r.run&&r.run.new)||0} / ?????????????: ${(r.run&&r.run.found)||0}
+
+### ?????????
+${items||'- ???????????????'}
+
+### ???????????? (?????????/???????)
+${props||'- ????????????????'}
+
+????????: ?????????????????????????????????? ??????????/????????????????.`);
+    await loadStatusPanel();
+  }catch(e){ toast('Tech Radar error: '+(e.message||e)); }
+}
+async function showDigest(){
+  if(!localBase()) return toast('??????? python app.py ????');
+  try{
+    const [rad,props,am] = await Promise.all([
+      api('/api/tech-radar/status').catch(()=>null),
+      api('/api/tech-radar/proposals?limit=8&status=pending_review').catch(()=>null),
+      api('/api/autonomous/status').catch(()=>null)
+    ]);
+    const lines=[];
+    lines.push('## Zyphere Digest (???????????????/???????????)');
+    if(am){ lines.push(`- Autonomous: enabled=${!!am.enabled} running=${!!am.running} cycles=${am.cycles_completed||0} interval=${am.interval_sec||'?'}s`); if(am.last_cycle){ lines.push(`- Last cycle: accepted=${am.last_cycle.accepted||0} learned=${(am.last_cycle.learned||[]).length||0} dept=${am.last_cycle.department||'-'}`);} }
+    if(rad){ lines.push(`- Tech Radar: runs=${rad.runs||0} pending=${rad.pending_proposals||0} total=${rad.total_proposals||0}`); if(rad.last_run){ lines.push(`- Last radar run: found=${rad.last_run.found||0} new=${rad.last_run.new||0}`);} }
+    const pitems=((props&&props.items)||[]).slice(0,6);
+    lines.push('
+### ??????????????????? (?????????)');
+    if(!pitems.length) lines.push('- ???????????????');
+    for(const p of pitems){
+      const ev=(p.evidence&&p.evidence[0])||{};
+      lines.push(`- ${p.topic||''}${ev.url?` | ${ev.url}`:''}`);
+    }
+    lines.push('
+_????????: ????????????/???????????????????? ?????? auto-deploy ????????????????????????????????????._');
+    bubble({r:'assistant',c:lines.join('\n')});
+    await loadStatusPanel();
+  }catch(e){ toast('Digest error: '+(e.message||e)); }
+}
 async function loadMemory(){try{const j=await api('/api/memory');if(j&&j.memory)mem=j.memory;renderMemStatus()}catch(e){mem=mem||{profile:{},facts:[],preferences:[],notes:[],history_summary:""};renderMemStatus(true)}}
 async function updateMemory(patch){try{const j=await api('/api/memory',{method:'POST',body:JSON.stringify(patch||{})});if(j&&j.memory)mem=j.memory;renderMemStatus()}catch(e){/* ignore in static mode */}}
 function renderMemStatus(off){const n=(mem.facts||[]).length+(mem.preferences||[]).length+(mem.notes||[]).length; $('memStatus').textContent=off?'ความจำถาวร: ใช้งานได้เมื่อรันผ่าน python app.py':'ความจำถาวร: '+n+' รายการ'+(mem.profile&&Object.keys(mem.profile).length?' (มีโปรไฟล์ผู้ใช้)':'');}
@@ -2068,6 +2141,9 @@ async function pollLongTask(jobId){
 $('longTaskBtn').onclick=startLongTask;
 const stBtn=document.getElementById('statusBtn'); if(stBtn) stBtn.onclick=showSystemStatus;
 const agBtn=document.getElementById('agentBtn'); if(agBtn) agBtn.onclick=runAgentTaskUI;
+const rdBtn=document.getElementById('radarBtn'); if(rdBtn) rdBtn.onclick=runTechRadar;
+const dgBtn=document.getElementById('digestBtn'); if(dgBtn) dgBtn.onclick=showDigest;
+loadStatusPanel().catch(()=>{});
 $('knowOpenBtn').onclick=openKnow;$('kClose').onclick=closeKnow;
 $('learnGo').onclick=()=>learnStart($('learnTopic').value,false);
 $('learnNext').onclick=()=>learnStart('',true);
