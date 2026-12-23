@@ -389,6 +389,11 @@ try:
 except Exception:
     SELF_BRAIN = None
 try:
+    from tech_radar import TechRadar
+    TECH_RADAR = TechRadar(BASE_DIR, knowledge=locals().get("EXT_KNOWLEDGE"), self_brain=locals().get("SELF_BRAIN"))
+except Exception:
+    TECH_RADAR = None
+try:
     from intent import IntentRouter
     INTENT = IntentRouter()
 except Exception:
@@ -5066,13 +5071,35 @@ class Handler(SimpleHTTPRequestHandler):
                         )
                 except Exception:
                     pass
-                self._send_json(200, {"ok": True, "result": result, "status": SI.status()})
+                radar = None
+                try:
+                    if TECH_RADAR:
+                        radar = TECH_RADAR.run(limit=int(body.get("radar_limit") or 6))
+                except Exception as _e:
+                    radar = {"ok": False, "error": _clip(str(_e), 160)}
+                self._send_json(200, {"ok": True, "result": result, "status": SI.status(), "tech_radar": radar})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
+            return
+        if u.path in ("/api/tech-radar/run", "/api/tech_radar/run"):
+            if not TECH_RADAR:
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            try:
+                limit = int(body.get("limit") or 8)
+            except Exception:
+                limit = 8
+            try:
+                res = TECH_RADAR.run(limit=limit)
+                self._send_json(200, res)
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
             return
         if u.path == "/api/improve/status":
-            self._send_json(200, SI.status() if SI
-                            else {"ok": False, "error": "unavailable"})
+            st = SI.status() if SI else {"ok": False, "error": "unavailable"}
+            if isinstance(st, dict):
+                st["tech_radar"] = TECH_RADAR.status() if TECH_RADAR else {"ok": False, "error": "unavailable"}
+            self._send_json(200, st)
             return
         if u.path in ("/api/improve/run", "/api/self-improve/run", "/api/self_brain/improve"):
             self._send_json(405, {"ok": False, "error": "use POST", "hint": "POST /api/improve/run or /api/do {action:'self_improve'}"})
@@ -5973,6 +6000,18 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception:
                 limit = 50
             self._send_json(200, SELF_BRAIN.list_agent_messages(box, limit) if SELF_BRAIN else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/tech-radar/status":
+            self._send_json(200, TECH_RADAR.status() if TECH_RADAR else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/tech-radar/proposals":
+            q = urllib.parse.parse_qs(u.query)
+            try:
+                limit = int((q.get("limit") or ["20"])[0] or 20)
+            except Exception:
+                limit = 20
+            status = (q.get("status") or [None])[0]
+            self._send_json(200, TECH_RADAR.list_proposals(limit=limit, status=status) if TECH_RADAR else {"ok": False, "error": "unavailable"})
             return
         if u.path == "/api/notifications":
             # pending events for admin (paid orders, new users, feedback, gaps)
