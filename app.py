@@ -6727,12 +6727,19 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/image/studio/generate":
             try:
-                import image_studio
-                res = image_studio.produce(
-                    str(body.get("title") or "Zyphere"),
-                    str(body.get("subtitle") or ""),
-                    str(body.get("kind") or "poster"),
-                    str(body.get("palette") or "indigo"))
+                import own_image_lab
+                prompt = str(body.get("prompt") or ((str(body.get("title") or "Zyphere") + " " + str(body.get("subtitle") or "")).strip()) or "Zyphere")
+                res = own_image_lab.generate(prompt, apply=True)
+                # normalize response for UI/clients
+                res = dict(res or {})
+                res.setdefault("ok", True)
+                if res.get("file"):
+                    fn = os.path.basename(str(res.get("file")))
+                    res["file_name"] = fn
+                    res["url"] = "/media/" + fn
+                res["engine"] = "own_image_lab"
+                res["generative_diffusion"] = False
+                res["note"] = "in-house algorithmic design (not diffusion). learns style preferences from local critique history."
                 self._send_json(200, res)
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": _clip(str(e), 180)})
