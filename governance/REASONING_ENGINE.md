@@ -3,16 +3,16 @@
 รอบ: 6
 
 ## สถานะก่อนคิด
-{"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 10, "brain": 1, "revenue": 6, "quality": 17}
+{"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 0, "brain": 1, "revenue": 5, "quality": 17}
 
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
-- เครื่องมือที่เลือก: **own_brain** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["own_brain", 0.524], ["autonomous_scout", 0.471], ["wish_cycle", 0.459], ["qa_supreme", 0.341], ["cover_designer", 0.236]]
+- เครื่องมือที่เลือก: **revenue_autopilot** (จากคะแนนความเชื่อ + exploration)
+- การให้คะแนน: [["revenue_autopilot", 0.542], ["qa_supreme", 0.54], ["autonomous_scout", 0.493], ["future_roadmap", 0.384], ["cover_designer", 0.313]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**
-- ok: False
-- สถานะหลัง: {"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 10, "brain": 1, "revenue": 6, "quality": 17}
+- ok: True
+- สถานะหลัง: {"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 0, "brain": 1, "revenue": 6, "quality": 17}
 
 เลือกเป้าหมายที่แย่ที่สุดเอง → เลือกเครื่องมือจากผลที่เคยได้จริง → วัดผล → ปรับน้ำหนักความเชื่อ
