@@ -20,6 +20,7 @@ param(
     "SELF_BRAIN.md",
     "book_typesetter.py",
     "self_brain.py",
+    "tech_radar.py",
     "index.html",
     "EVAL_HARNESS.md",
     "auto_upload_after_edit.ps1",
