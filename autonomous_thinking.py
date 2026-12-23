@@ -366,19 +366,64 @@ class AutonomousMind:
         except Exception:
             pass
 
+        # Public RSS/Atom feeds (no API key) for fresher tech/world learning.
+        try:
+            import requests, xml.etree.ElementTree as ET
+            headers = {"User-Agent": "ZyphereAutonomous/1.0"}
+            feed_urls = [
+                "https://news.google.com/rss/search?q=AI+technology+when:7d&hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=%E0%B9%80%E0%B8%97%E0%B8%84%E0%B9%82%E0%B8%99%E0%B9%82%E0%B8%A5%E0%B8%A2%E0%B8%B5+AI+when:7d&hl=th&gl=TH&ceid=TH:th",
+                "https://hnrss.org/frontpage",
+            ]
+            for fu in feed_urls:
+                try:
+                    rr = requests.get(fu, headers=headers, timeout=10)
+                    if not rr.ok or not rr.content:
+                        continue
+                    root = ET.fromstring(rr.content)
+                    # RSS items
+                    items = root.findall('.//item')
+                    # Atom fallback
+                    if not items:
+                        ns = {'a':'http://www.w3.org/2005/Atom'}
+                        items = root.findall('.//a:entry', ns)
+                    for it in items[:5]:
+                        title = _clip((it.findtext('title') or (it.findtext('{http://www.w3.org/2005/Atom}title') if it is not None else '') or ''), 180)
+                        link = _clip((it.findtext('link') or ''), 500)
+                        if not link and it is not None:
+                            lnode = it.find('{http://www.w3.org/2005/Atom}link')
+                            if lnode is not None:
+                                link = _clip(lnode.attrib.get('href') or '', 500)
+                        pub = _clip((it.findtext('pubDate') or it.findtext('{http://www.w3.org/2005/Atom}updated') or ''), 80)
+                        if title:
+                            q = f"????????/????????????????????????????: {title}. ??????????????? ???????????????? ??????? ???????????????? ??????????????????????."
+                            add(title, q, 8, "rss_discovery")
+                            # attach evidence hint in topic text for downstream prompt
+                            if link:
+                                topics[-1]["evidence_url"] = link
+                            if pub:
+                                topics[-1]["published"] = pub
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
         # lightweight web search discovery via existing hub (duckduckgo/open sources) if available
         try:
             if self.knowledge and hasattr(self.knowledge, "search_all"):
-                for probe_q in ["latest important technology science world event", "AI safety law latest updates", "Thailand technology news today"]:
+                for probe_q in ["latest important AI technology science world event 2026", "AI safety law latest updates", "Thailand technology news today", "new software engineering tools 2026"]:
                     probe = self.knowledge.search_all(probe_q, n=3, sources=["web", "wikipedia"])
                     for item in ((probe or {}).get("results") or [])[:4]:
                         title = _clip(item.get("title") or item.get("text"), 180)
+                        url = _clip(item.get("url") or "", 500)
                         if title:
-                            add(title, "?????????????????????????????????????????????????????: " + title, 5, "web_discovery")
+                            add(title, "????????????????????????????????????????????????????? (??????????????????????/???????????): " + title, 6, "web_discovery")
+                            if url:
+                                topics[-1]["evidence_url"] = url
         except Exception:
             pass
         # dedupe/rank and keep top-N
-        out = sorted(topics, key=lambda x: -float(x.get("priority") or 0))[:8]
+        out = sorted(topics, key=lambda x: (-float(x.get("priority") or 0), 0 if x.get("kind")=="rss_discovery" else 1))[:10]
         try:
             self._discover_cache = {"t": time.time(), "items": out}
         except Exception:
