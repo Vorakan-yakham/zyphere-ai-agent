@@ -1,6 +1,6 @@
 # Diffusion Covers — international edition
 
-สร้าง **6/46** ปกด้วย AI diffusion
+สร้าง **1/46** ปกด้วย AI diffusion
 
 แหล่ง: Pollinations free diffusion endpoint (AI-generated art)
 
