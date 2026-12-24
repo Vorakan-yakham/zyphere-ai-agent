@@ -47,25 +47,28 @@ class TechRadar:
 
     def _sources(self, limit=8):
         items = []
-        # RSS public feeds (no key)
+        # RSS public feeds (no key), fetched in parallel with a short timeout
         try:
             import requests, xml.etree.ElementTree as ET
+            from concurrent.futures import ThreadPoolExecutor
             headers = {"User-Agent": "ZyphereTechRadar/1.0"}
             feeds = [
                 ("rss_google_ai", "https://news.google.com/rss/search?q=AI+agent+technology+when:7d&hl=en-US&gl=US&ceid=US:en"),
                 ("rss_google_th", "https://news.google.com/rss/search?q=%E0%B9%80%E0%B8%97%E0%B8%84%E0%B9%82%E0%B8%99%E0%B9%82%E0%B8%A5%E0%B8%A2%E0%B8%B5+AI+when:7d&hl=th&gl=TH&ceid=TH:th"),
                 ("rss_hn", "https://hnrss.org/frontpage"),
             ]
-            for source, fu in feeds:
+            def _fetch(pair):
+                source, fu = pair
                 try:
-                    rr = requests.get(fu, headers=headers, timeout=10)
+                    rr = requests.get(fu, headers=headers, timeout=6)
                     if not rr.ok or not rr.content:
-                        continue
+                        return []
                     root = ET.fromstring(rr.content)
                     nodes = root.findall('.//item')
                     if not nodes:
-                        ns={'a':'http://www.w3.org/2005/Atom'}
+                        ns = {'a':'http://www.w3.org/2005/Atom'}
                         nodes = root.findall('.//a:entry', ns)
+                    out = []
                     for it in nodes[: max(2, limit//2)]:
                         title = _clip(it.findtext('title') or it.findtext('{http://www.w3.org/2005/Atom}title') or '', 220)
                         link = _clip(it.findtext('link') or '', 600)
@@ -75,16 +78,20 @@ class TechRadar:
                                 link = _clip(lnode.attrib.get('href') or '', 600)
                         pub = _clip(it.findtext('pubDate') or it.findtext('{http://www.w3.org/2005/Atom}updated') or '', 80)
                         if title:
-                            items.append({"title": title, "url": link, "published": pub, "source": source, "snippet": ""})
+                            out.append({"title": title, "url": link, "published": pub, "source": source, "snippet": ""})
+                    return out
                 except Exception:
-                    continue
+                    return []
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                for part in ex.map(_fetch, feeds):
+                    items.extend(part)
         except Exception:
             pass
-        # Web/wiki search via existing knowledge hub (has own fallbacks/caching)
-        if self.knowledge and hasattr(self.knowledge, "search_all"):
-            for q in ["latest AI agent framework updates 2026", "LLM tool calling safety best practices 2026", "Thailand AI technology news"]:
+        # Wikipedia/web fallback only if RSS produced too little (keeps UI fast)
+        if len(items) < 3 and self.knowledge and hasattr(self.knowledge, "search_all"):
+            for q in ["latest AI agent technology updates"]:
                 try:
-                    res = self.knowledge.search_all(q, n=3, sources=["web","wikipedia","academic"])
+                    res = self.knowledge.search_all(q, n=3, sources=["wikipedia"])
                     for it in ((res or {}).get("results") or [])[:3]:
                         title = _clip(it.get("title") or it.get("text") or it.get("snippet") or q, 220)
                         url = _clip(it.get("url") or "", 600)
@@ -113,18 +120,18 @@ class TechRadar:
             "status": "pending_review",   # requires human review/deploy
             "priority": "medium",
             "topic": _clip(title, 220),
-            "why": "?????????/???????????????????????????? ??????????????????????? Zyphere",
+            "why": "พบการเปลี่ยนแปลง/แนวโน้มใหม่จากแหล่งสาธารณะ ที่อาจเกี่ยวข้องกับ Zyphere",
             "evidence": [{"title": _clip(title,220), "url": url, "source": src, "published": item.get("published") or "", "snippet": _clip(item.get("snippet") or "", 300)}],
             "proposed_actions": [
-                "????????????????????????????????????? Zyphere ??????? (??????????/??????????/??????)",
-                "??????????????????/?????????: ???? prompt/policy ???????????????????????? provenance",
-                "???????????????????????: ??????? safety/eval case ??????????????",
-                "???????????????/?????: ?????? provider/model ???? env vars (????????????????) ?????????",
+                "อัปเดตเอกสาร/ความรู้ของ Zyphere ให้ตรงกับข้อมูลใหม่ (แผนก/แหล่งข้อมูล/ตัวอย่าง)",
+                "ปรับ prompt/policy และเพิ่ม provenance ให้ชัดเจนขึ้น",
+                "เพิ่ม safety/eval case ที่สอดคล้องกับประเด็นใหม่",
+                "พิจารณา provider/model ผ่าน env vars (ไม่ฝังคีย์ในโค้ด)",
             ],
             "acceptance_checks": [
-                "?????????????? URL/????",
-                "?????????????????????????/???",
-                "???? py_compile/eval ?????????? secret",
+                "ตรวจสอบ URL/วันที่ของหลักฐาน",
+                "ทดสอบซ้ำได้และไม่ก่อให้เกิดผลข้างเคียง",
+                "รัน py_compile/eval และตรวจว่าไม่มี secret รั่ว",
             ],
             "auto_apply": False,
         }
