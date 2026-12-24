@@ -5,7 +5,7 @@
 | แผนก | สิ่งที่ศึกษา | งานที่นำกลับมาพัฒนา |
 |---|---|---|
 | วิชาการ | world history philosophy science | อัปเดตความรู้พื้นฐานที่ขาด — อ้างอิง: History of philosophy |
-| กราฟิก | poster typography graphic design | ศึกษา layout/font ที่โลกใช้จริง — อ้างอิง: Swiss Style (design) |
+| กราฟิก | poster typography graphic design | ศึกษา layout/font ที่โลกใช้จริง — อ้างอิง: Graphic communication |
 | การตลาด | content marketing growth free channels | หาช่องทางดึงคนแบบไม่จ่ายเงิน — อ้างอิง: Content marketing |
 | โปรแกรมเมอร์ | creative coding generative art python | หาเทคนิคโค้ดใหม่มาปรับระบบ — อ้างอิง: Creative coding |
 | ฐานข้อมูล | local first offline database pattern | หาวิธีเก็บข้อมูลให้ทุกฝ่ายใช้ร่วม — อ้างอิง: Graph database |
