@@ -24,7 +24,6 @@
 - collapsed stray }} in one_shot_task.py
 - collapsed stray }} in store_publisher.py
 - collapsed stray }} in dev_agent.py
-- stripped BOM from github_backup.py
 - collapsed stray }} in storefront_rebuild.py
 - collapsed stray }} in app.py
 - collapsed stray }} in book_typesetter.py

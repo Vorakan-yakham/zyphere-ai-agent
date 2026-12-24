@@ -8,7 +8,7 @@
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
 - เครื่องมือที่เลือก: **own_brain** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["own_brain", 0.546], ["poster_studio", 0.435], ["cover_designer", 0.414], ["cross_ask", 0.332], ["future_roadmap", 0.276]]
+- การให้คะแนน: [["own_brain", 0.474], ["cross_ask", 0.382], ["revenue_autopilot", 0.302], ["cover_designer", 0.278], ["autonomous_scout", 0.271]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**

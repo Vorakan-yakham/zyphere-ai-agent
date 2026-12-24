@@ -25,6 +25,8 @@ def font(sz):
             pass
     return ImageFont.load_default()
 from PIL import ImageFont
+# Zyphere: own-brain user-correction: เพิ่มอีก 100 คนก็ไม่ช่วย ถ้าพัฒนาโค้ดช้า → เพิ่มความสามารถ/โมดulers ก่อนเพิ่มคน
+
 
 
 def sharpness(im):
