@@ -4277,7 +4277,25 @@ def _video_worker(job_id, payload):
                 except Exception:
                     img_path = None
                     pick = None
-            if pick:
+            # If no stock image, generate a prompt-specific in-house image so each scene is unique.
+            if not img_path:
+                try:
+                    import own_image_lab as _oil
+                    _scene_prompt = (str(sc.get("title") or "") + " | " + str(sc.get("text") or "") + " | " + str(topic or "")).strip(" |")
+                    _gen = _oil.generate(_scene_prompt, apply=True)
+                    _gfile = str((_gen or {}).get("file") or "")
+                    if _gfile and os.path.exists(_gfile):
+                        img_path = _gfile
+                        credits.append({
+                            "title": "Zyphere Own Image Lab (prompt-driven)",
+                            "creator": "Zyphere AI",
+                            "license": "generated in-house",
+                            "source": "own_image_lab",
+                            "page": "",
+                        })
+                except Exception:
+                    pass
+            if pick and img_path and "own_image_lab" not in str(img_path).lower():
                 credits.append({
                     "title": pick.get("title") or q,
                     "creator": pick.get("creator") or "",
