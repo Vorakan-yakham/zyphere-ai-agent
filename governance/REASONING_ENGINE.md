@@ -3,12 +3,12 @@
 รอบ: 6
 
 ## สถานะก่อนคิด
-{"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 0, "brain": 1, "revenue": 6, "quality": 17}
+{"qa": 0, "covers": 46, "prices": 7, "visual": 0, "scouts": 12, "brain": 1, "revenue": 6, "quality": 17}
 
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
-- เครื่องมือที่เลือก: **department_scouts** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["department_scouts", 0.573], ["wish_cycle", 0.545], ["cross_ask", 0.51], ["image_quality_loop", 0.447], ["autonomous_scout", 0.441]]
+- เครื่องมือที่เลือก: **poster_studio** (จากคะแนนความเชื่อ + exploration)
+- การให้คะแนน: [["poster_studio", 0.516], ["storefront_rebuild", 0.495], ["cover_designer", 0.454], ["qa_supreme", 0.354], ["autonomous_scout", 0.324]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**
