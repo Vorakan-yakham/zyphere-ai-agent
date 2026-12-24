@@ -6784,19 +6784,29 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/image/studio/generate":
             try:
-                import own_image_lab
                 prompt = str(body.get("prompt") or ((str(body.get("title") or "Zyphere") + " " + str(body.get("subtitle") or "")).strip()) or "Zyphere")
-                res = own_image_lab.generate(prompt, apply=True)
-                # normalize response for UI/clients
-                res = dict(res or {})
-                res.setdefault("ok", True)
-                if res.get("file"):
-                    fn = os.path.basename(str(res.get("file")))
-                    res["file_name"] = fn
-                    res["url"] = "/media/" + fn
-                res["engine"] = "own_image_lab"
-                res["generative_diffusion"] = False
-                res["note"] = "in-house algorithmic design (not diffusion). learns style preferences from local critique history."
+                mode = str(body.get("mode") or "").lower().strip()
+                wants_composite = (mode == "composite") or bool(re.search(r"(photoshop|โฟโต้ช็อป|เลเยอร์|layer|คอมโพสิต|composite|รวมภาพ|ซ้อนภาพ|วางภาพ|ตัดต่อภาพ|blend|overlay|mask|หลายแหล่ง|หลายภาพ|stock|openverse|wikimedia)", prompt, re.I))
+                if wants_composite:
+                    import image_compositor as _ic
+                    res = _ic.compose(prompt, n_sources=max(2, min(6, int(body.get("n_sources") or 4))))
+                    res = dict(res or {})
+                    res.setdefault("ok", True)
+                    res["engine"] = "zyphere_compositor_v1"
+                    res["generative_diffusion"] = False
+                    res["note"] = "In-house Photoshop-like layer compositor (not Adobe Photoshop). Uses web image sources with attribution when available."
+                else:
+                    import own_image_lab
+                    res = own_image_lab.generate(prompt, apply=True)
+                    res = dict(res or {})
+                    res.setdefault("ok", True)
+                    if res.get("file"):
+                        fn = os.path.basename(str(res.get("file")))
+                        res["file_name"] = fn
+                        res["url"] = "/media/" + fn
+                    res["engine"] = "own_image_lab"
+                    res["generative_diffusion"] = False
+                    res["note"] = "in-house algorithmic design (not diffusion). learns style preferences from local critique history."
                 self._send_json(200, res)
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": _clip(str(e), 180)})
