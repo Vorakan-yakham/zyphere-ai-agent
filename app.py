@@ -8257,7 +8257,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not clean:
                 self._send_json(400, {"ok": False, "error": "empty message"})
                 return
-            # Safety gate (Zyphere's own #1 gap) — check user text before LLM
+            # Safety gate (Zyphere's own #1 gap) - check user text before LLM
             if SAFETY:
                 try:
                     dec = SAFETY.evaluate(str(msgs[-1].get("content", "")), "ask")
@@ -8267,7 +8267,39 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                 except Exception:
                     pass
-            # Intent routing + dynamic contextual memory (Zyphere's round-2 gap)
+            # Direct image request: generate now (no stalling/waiting reply).
+            try:
+                _img_q = str(last_text or "")
+                _img_req = bool(re.search(r"(สร้างภาพ|สร้างรูป|ทำภาพ|ทำรูป|วาดภาพ|วาดรูป|ออกแบบภาพ|ออกแบบโปสเตอร์|โปสเตอร์|โลโก้|ภาพใหม่|รูปใหม่|จัดภาพให้|ทำภาพให้|ทำรูปให้|วาดให้|generate (an? )?image|make (an? )?image|draw (an? )?(image|picture|poster|logo)|create (an? )?(image|picture|poster|logo)|design (a )?(poster|logo|image))", _img_q, re.I))
+                _img_edit = bool(re.search(r"(แก้รูป|แก้ภาพ|ปรับรูป|ปรับภาพ|แก้ไขรูป|แก้ไขภาพ|edit (this )?(image|photo|picture))", _img_q, re.I))
+                _img_summary = bool(re.search(r"(ภาพรวม|สรุปภาพรวม|big picture)", _img_q, re.I))
+                if _img_req and not _img_edit and not _img_summary:
+                    import own_image_lab as _oil
+                    _img = _oil.generate(_img_q, apply=True)
+                    _img = dict(_img or {})
+                    _fn = os.path.basename(str(_img.get("file") or ""))
+                    _url = ("/media/" + _fn) if _fn else ""
+                    host = (self.headers.get("Host") or "").strip()
+                    proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip()
+                    origin = (proto + "://" + host) if host else ""
+                    _abs = (_url and origin and (origin + _url)) or _url
+                    msg = (
+                        "??????????????? (?????? ??????????????????)\n\n"
+                        f"- Prompt: {_clip(_img_q, 220)}\n"
+                        f"- ????: {_fn or '-'}\n"
+                        f"- URL: {_abs or '-'}\n"
+                        f"- mood/style: {(_img.get('quality') or {}).get('mood','-')}/{(_img.get('quality') or {}).get('style','-')}\n"
+                        f"- engine: own_image_lab (in-house algorithmic design, ?????? diffusion ??????)\n\n"
+                        + (_abs and f"![Zyphere image]({_abs})\n\n" or "")
+                        + "????????: ?????????????????? diffusion/photoreal ?????????????? ??????????? image model/provider ?? env ???? (????????????????/???)."
+                    )
+                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 23, "routed": "own_image_lab"}})
+                    return
+            except Exception as _img_e:
+                try:
+                    if BRAIN: BRAIN.log_gap("image route failed: " + str(_img_e)[:120], "api_ask_image")
+                except Exception:
+                    pass            # Intent routing + dynamic contextual memory (Zyphere's round-2 gap)
             intent = None
             sid = str(body.get("session") or self.client_address[0])
             last_text = str(msgs[-1].get("content", ""))
