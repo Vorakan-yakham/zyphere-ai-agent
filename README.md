@@ -245,3 +245,10 @@ UNSPLASH_ACCESS_KEY=...
 - `cartoon_studio.py`: in-house storybook cartoon renderer (Pillow, Thai-capable captions) with a heartwarming 4-scene script, warm sky/hills/home/characters and per-scene variation. Not diffusion; no external model weights.
 - Live status: the chat UI shows a floating progress card polling `GET /api/video/status?id=<job_id>` (stages + percentage + MP4 download link). The Video dialog also works now (it posts to `/api/video`).
 - Other in-house compositing: `image_compositor.py` (Photoshop-like multi-source layers, blend modes, opacity, gradient/vignette/text) and `own_image_lab.py` (fresh seed per run, prompt motifs).
+
+## Autonomous Visual Designer (v25)
+- `visual_designer.py`: real in-house design loop `analyze_brief` -> `render_plan` -> `critique_image` -> `_repair` -> `learn`. Every image is scored on measured contrast, dynamic range, balance, edge detail, colour richness, rule-of-thirds focal alignment and novelty vs recent runs; weak candidates get targeted repair and the best is kept.
+- Scored outcomes update `data/visual_design_lessons.json` and `data/visual_design_history.json` (softmax preference weights + exploration epsilon). This is genuine local learning from real outputs, not a static template.
+- `own_image_lab.py` now uses this engine by default (`legacy=True` keeps the old 12-module pipeline), fixing a missing `import re` that previously caused `NameError` in `parse_prompt`.
+- `cartoon_studio.py` now uses a topic-aware 4-beat storyboard with a different setting/camera/light per scene, instead of stamping one fixed hills-and-house drawing.
+- Honest scope: algorithmic illustration and compositing in-house (Pillow), NOT diffusion/photoreal and NOT external model weights.
