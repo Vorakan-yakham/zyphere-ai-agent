@@ -239,3 +239,9 @@ UNSPLASH_ACCESS_KEY=...
 ## Self-critique + Feedback (COMPLETE22)
 - วิจารณ์ตนเองและรับ feedback เพื่อปรับเกณฑ์คุณภาพ (ไม่หลอกว่าผ่านเมื่อ score<0.75)
 - จด notes จากข้อเสนอของผู้ใช้และนำไปปรับพฤติกรรมในรอบถัดไปแบบตรวจสอบได้
+
+## Cartoon Video & Live Job Status (v24)
+- Chat request such as `จัดวิดีโอการ์ตูนแนวซึ้ง ๆ ให้เลยครับ` now starts a real render job immediately via `/api/ask` -> `POST /api/video` -> `create_video_job`; no "wait a moment" reply with no work.
+- `cartoon_studio.py`: in-house storybook cartoon renderer (Pillow, Thai-capable captions) with a heartwarming 4-scene script, warm sky/hills/home/characters and per-scene variation. Not diffusion; no external model weights.
+- Live status: the chat UI shows a floating progress card polling `GET /api/video/status?id=<job_id>` (stages + percentage + MP4 download link). The Video dialog also works now (it posts to `/api/video`).
+- Other in-house compositing: `image_compositor.py` (Photoshop-like multi-source layers, blend modes, opacity, gradient/vignette/text) and `own_image_lab.py` (fresh seed per run, prompt motifs).
