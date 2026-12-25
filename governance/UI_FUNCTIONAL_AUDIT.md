@@ -4,7 +4,7 @@
 
 | ตรวจ | ผล | หลักฐาน |
 |---|---|---|
-| all 76 buttons have handlers | PASS | dead=[] |
+| all 77 buttons have handlers | PASS | dead=[] |
 | no hardcoded owner name | PASS | clean |
 | identity loader exists | PASS |  |
 | voice control visible on empty chat | PASS | voice button never hidden |

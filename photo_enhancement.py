@@ -73,6 +73,7 @@ def e03_dehaze(im):
 
 
 
+# Zyphere: own-brain user-correction: เพิ่มอีก 100 คนก็ไม่ช่วย ถ้าพัฒนาโค้ดช้า → เพิ่มความสามารถ/โมดulers ก่อนเพิ่มคน
 def e04_local_contrast(im):
     g = im.convert("L").filter(ImageFilter.GaussianBlur(18))
     hi = ImageEnhance.Contrast(im).enhance(1.06)

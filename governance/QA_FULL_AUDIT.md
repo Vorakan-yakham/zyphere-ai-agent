@@ -4,7 +4,7 @@ KEEP=17 · FIX=1 · UNKNOWN=0
 
 | ด้าน | ผล | หลักฐาน | ผู้ตรวจ |
 |---|---|---|---|
-| backend /api/health | KEEP | HTTP 200 {"ok": true, "name": "zyphere", "version": 23, "build": {"time_utc": "2026-12-25 | นักตรวจสอบระบบ |
+| backend /api/health | KEEP | HTTP 200 {"ok": true, "name": "zyphere", "version": 25, "build": {"time_utc": "2026-12-25 | นักตรวจสอบระบบ |
 | backend /api/brain/status | KEEP | HTTP 200 {"ok": true, "providers": ["groq", "openrouter", "gemini", "hf"], "enabled": tru | นักตรวจสอบระบบ |
 | backend /api/council/autonomous/status | KEEP | HTTP 200 {"ok": true, "busy": false, "last": null, "departments": 6, "note": "แต่ละแผนกเร | นักตรวจสอบระบบ |
 | backend /api/supervisors/status | KEEP | HTTP 200 {"ok": true, "count": 10, "rounds": 0, "last": [], "log": []} | นักตรวจสอบระบบ |
@@ -14,7 +14,7 @@ KEEP=17 · FIX=1 · UNKNOWN=0
 | TTS ตัวเลขไทย | KEEP | PASS Thai TTS numbers - 23 cardinal fixtures + context cases
  | นักตรวจสอบภาษา |
 | UI สร้างภาพ/วิดีโอในแชท | KEEP | download button=True, old modal=False | นักตรวจสอบประสบการณ์ผู้ใช้ |
-| วิดีโอ + เสียง | KEEP | bytes=15702021 audio=True | นักตรวจสอบสื่อ |
+| วิดีโอ + เสียง | KEEP | bytes=15702100 audio=True | นักตรวจสอบสื่อ |
 | grafpic lab own_image_lab.py | KEEP | found | นักตรวจสอบสื่อ |
 | grafpic lab photo_enhancement.py | KEEP | found | นักตรวจสอบสื่อ |
 | grafpic lab media_twin_track.py | KEEP | found | นักตรวจสอบสื่อ |
