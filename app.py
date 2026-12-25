@@ -4272,13 +4272,18 @@ def _video_worker(job_id, payload):
             _job_update(job_id, progress=base_prog, stage=f"กำลังเตรียมภาพและเสียง ฉาก {i + 1}/{len(scenes)}")
             # Cartoon mode: draw a unique heartwarming storybook illustration for each scene.
             if cartoon_mode and _cartoon_mod:
-                _job_update(job_id, progress=base_prog, stage=f"กำลังวาดภาพการ์ตูน ฉาก {i + 1}/{len(scenes)}")
+                _job_update(job_id, progress=base_prog, stage=f"กำลังออกแบบฉากการ์ตูน {i + 1}/{len(scenes)} (วางแผน+วิจารณ์+ปรับ)")
                 scene_png = os.path.join(tmp, f"scene_{i}.jpg")
-                _cs_img = _cartoon_mod.render_scene(
+                _cs_res = _cartoon_mod.render_scene(
                     sc.get("title") or topic, sc.get("text") or topic, topic,
                     idx=i + 1, total=len(scenes), size=(VIDEO_W, VIDEO_H), font_fn=_font,
                 )
+                _cs_img, _cs_report = _cs_res if isinstance(_cs_res, tuple) else (_cs_res, {})
                 _cs_img.save(scene_png, "JPEG", quality=90)
+                _cs_q = (_cs_report or {}).get("quality") or {}
+                _cs_plan = (_cs_report or {}).get("plan") or {}
+                _job_update(job_id, progress=min(63, base_prog + 5),
+                            stage=f"ฉาก {i + 1}/{len(scenes)}: {_cs_plan.get('setting','ฉาก')} · {_cs_plan.get('camera','wide')} · วิจารณ์ {_cs_q.get('score','-')}/100 ({_cs_report.get('candidates', 1)} แบบ)")
                 audio_path = os.path.join(tmp, f"scene_{i}.mp3")
                 audio_dur = 4.0
                 if _tts_save(sc.get("text") or sc.get("title") or topic, lang, audio_path, rate):
@@ -5568,7 +5573,7 @@ class Handler(SimpleHTTPRequestHandler):
                 prov = {"configured": []}
             self._send_json(200, {
                 "ok": True,
-                "version": 24,
+                "version": 25,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "build": {"python": platform.python_version()},
                 "multi_agent": MULTI_AGENT.status() if MULTI_AGENT else {"ok": False, "error": "unavailable"},
@@ -6406,7 +6411,7 @@ class Handler(SimpleHTTPRequestHandler):
             status = {
                 "ok": True,
                 "name": "zyphere",
-                "version": 24,
+                "version": 25,
                 "build": {
                     "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     "python": platform.python_version(),
@@ -6446,7 +6451,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "name": "zyphere",
-                "version": 24,
+                "version": 25,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "providers": prov,
                 "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "tech_radar": bool(TECH_RADAR), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "web_evidence": bool(EXT_KNOWLEDGE)},
@@ -8409,7 +8414,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                     self._send_json(200, {"ok": True, "text": _vtext, "video_job": _job,
                                           "video_job_id": _jid, "status_url": _status_path,
-                                          "status": {"version": 24, "routed": "video_job"}})
+                                          "status": {"version": 25, "routed": "video_job"}})
                     return
             except Exception as _v_e:
                 try:
@@ -8433,17 +8438,23 @@ class Handler(SimpleHTTPRequestHandler):
                     proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip()
                     origin = (proto + "://" + host) if host else ""
                     _abs = (_url and origin and (origin + _url)) or _url
+                    _dp = _img.get("design_plan") or {}
+                    _iq = _img.get("quality") or {}
+                    _n_cand = int((_img.get("advanced_filters") or {}).get("candidates") or 1)
+                    _score = _iq.get("score", "-")
+                    _issues = ", ".join(_iq.get("issues") or []) or "ไม่พบจุดอ่อนสำคัญ"
                     msg = (
-                        "??????????????? (?????? ??????????????????)\n\n"
+                        "ออกแบบภาพให้แล้วครับ (มีแผน → วิจารณ์ → ปรับ → เรียนรู้)\n\n"
                         f"- Prompt: {_clip(_img_q, 220)}\n"
-                        f"- ????: {_fn or '-'}\n"
-                        f"- URL: {_abs or '-'}\n"
-                        f"- mood/style: {(_img.get('quality') or {}).get('mood','-')}/{(_img.get('quality') or {}).get('style','-')}\n"
-                        f"- engine: own_image_lab (in-house algorithmic design, ?????? diffusion ??????)\n\n"
+                        f"- ไฟล์: {_fn or '-'}\n"
+                        f"- เหตุผลการออกแบบ: {_clip(_dp.get('rationale') or 'in-house visual plan', 320)}\n"
+                        f"- แสง/โทน: {_clip(_dp.get('lighting') or '-', 120)} | ฉาก: {_dp.get('setting') or '-'} | อารมณ์: {_dp.get('mood') or '-'} | มุมกล้อง: {_dp.get('camera') or '-'}\n"
+                        f"- วิจารณ์ตัวเอง: {_score}/100 จาก {_n_cand} แบบร่าง · ประเด็นที่ตรวจพบ: {_clip(_issues, 140)}\n"
+                        f"- engine: visual_designer / own_image_lab (algorithmic in-house, ไม่ใช่ diffusion)\n\n"
                         + (_abs and f"![Zyphere image]({_abs})\n\n" or "")
-                        + "????????: ?????????????????? diffusion/photoreal ?????????????? ??????????? image model/provider ?? env ???? (????????????????/???)."
+                        + "ตามตรง: งานนี้เป็นการออกแบบเชิงอัลกอริทึมในบ้าน ไม่ใช่โมเดล diffusion/photo-real และไม่ได้คัดลอกน้ำหนักโมเดลภายนอก หากต้องการภาพถ่ายจริงจากโมเดลภายนอก ต้องตั้งค่า image model/provider ผ่าน env เอง"
                     )
-                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 24, "routed": "own_image_lab"}})
+                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 25, "routed": "own_image_lab"}})
                     return
             except Exception as _img_e:
                 try:
@@ -8560,7 +8571,7 @@ class Handler(SimpleHTTPRequestHandler):
                     f"- autonomous: enabled={am.get('enabled')} running={am.get('running')} interval_sec={am.get('interval_sec')}\n\n"
                     "รันพัฒนาได้ทันที: เรียก `POST /api/improve/run` หรือ `/api/do` `{\"action\":\"self_improve\"}` (ตรวจสอบผลก่อนนำไปใช้จริง)."
                 )
-                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 24, "mode": "self_improve_status"}})
+                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 25, "mode": "self_improve_status"}})
                 return
             # Long-form book/article requests: route to one-shot runner so we don't
             # return a short Q&A draft. This gives plan/write/verify/save/report.
@@ -8585,7 +8596,7 @@ class Handler(SimpleHTTPRequestHandler):
                             f"ติดตามความคืบหน้าที่ปุ่ม \"งานยาว/เขียนหนังสือ (ครบวงจร)\" หรือ API `/api/task/job?job_id={jid}`\n"
                             f"เมื่อเสร็จจะมีไฟล์/ตัวอย่างหนังสือและรายงานว่า complete จริงหรือไม่ (ไม่อ้างว่าเสร็จถ้ายังไม่ครบ)"
                         )
-                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 24, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
+                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 25, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
                         return
                     # if no keys / unavailable, fall through to normal answer (honest)
             modes = [m for m in (story_mode, longform_mode) if m]
@@ -8717,7 +8728,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "intent": (intent or {}).get("intent") if intent else None,
                        "rag_hits": (rag_info or {}).get("hits") if rag_info else 0,
                        "self_corrected": corrections,
-                       "status": {"version": 24, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
+                       "status": {"version": 25, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
             if evidence_meta:
                 payload["evidence"] = evidence_meta
             self._send_json(200, payload)
@@ -8770,7 +8781,7 @@ def main():
     except Exception:
         pass
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), partial(Handler, directory=BASE_DIR))
-    print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=23", flush=True)
+    print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=25", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
