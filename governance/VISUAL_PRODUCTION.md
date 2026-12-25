@@ -1,7 +1,7 @@
 # Visual Production — ทุก 1 นาที
 
-- ปก 4K: 46 เล่ม (4.52 MB)
+- ปก 4K: 46 เล่ม (6.58 MB)
 - วิดีโอ 4K: ผ่าน · shots=3
-- เวลา 37.0 วิ
+- เวลา 40.4 วิ
 
 4K real photography + grade + xfade; measured, no fake claims
