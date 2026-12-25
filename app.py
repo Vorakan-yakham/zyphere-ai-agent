@@ -4221,13 +4221,26 @@ def _video_worker(job_id, payload):
             raise RuntimeError("ffmpeg not available (pip install imageio-ffmpeg)")
         topic = _clip(payload.get("topic") or "Zyphere", 160)
         lang = payload.get("lang") if payload.get("lang") in ("th", "en") else _detect_lang(topic)
-        style = payload.get("style") if payload.get("style") in ("clean", "dark", "warm") else "clean"
+        style = payload.get("style") if payload.get("style") in ("clean", "dark", "warm", "cartoon", "storybook") else "clean"
+        cartoon_mode = (style in ("cartoon", "storybook")) or bool(payload.get("cartoon"))
+        if cartoon_mode:
+            style = "cartoon"
         seconds = max(10, min(300, int(payload.get("seconds") or 30)))
         rate = max(0.8, min(1.5, float(payload.get("rate") or 1.0)))
+        _cartoon_mod = None
+        if cartoon_mode:
+            try:
+                import cartoon_studio as _cartoon_mod
+            except Exception:
+                _cartoon_mod = None
+        if cartoon_mode and _cartoon_mod and not payload.get("script"):
+            _cs = _cartoon_mod.heartwarming_script(topic, lang, seconds)
+            payload = dict(payload)
+            payload["script"] = _cs
         scenes = _norm_scenes(payload.get("script"), topic, lang, seconds)
         title = _clip((payload.get("script") or {}).get("title") if isinstance(payload.get("script"), dict) else topic, 160) or topic
 
-        _job_update(job_id, status="running", progress=3, stage="เตรียมโครงเรื่อง", title=title)
+        _job_update(job_id, status="running", progress=3, stage="เตรียมโครงเรื่อง" + ("การ์ตูนซึ้ง ๆ" if cartoon_mode else ""), title=title)
         segments = []
         credits = []
         used = set()
@@ -4238,7 +4251,10 @@ def _video_worker(job_id, payload):
         # opening title
         if add_intro:
             intro_png = os.path.join(tmp, "intro.png")
-            _title_image(title, "วิดีโอโดย Zyphere" if lang == "th" else "A video by Zyphere", style).save(intro_png, "JPEG", quality=90)
+            if cartoon_mode and _cartoon_mod:
+                _cartoon_mod.render_title(title, "การ์ตูนซึ้ง ๆ โดย Zyphere" if lang == "th" else "A heartwarming cartoon by Zyphere", (VIDEO_W, VIDEO_H), font_fn=_font).save(intro_png, "JPEG", quality=90)
+            else:
+                _title_image(title, "วิดีโอโดย Zyphere" if lang == "th" else "A video by Zyphere", style).save(intro_png, "JPEG", quality=90)
             intro_audio = os.path.join(tmp, "intro.mp3")
             intro_dur = 2.8
             if _tts_save(title, lang, intro_audio, rate):
@@ -4254,6 +4270,26 @@ def _video_worker(job_id, payload):
         for i, sc in enumerate(scenes):
             base_prog = 6 + int((i / max(1, len(scenes))) * 58)
             _job_update(job_id, progress=base_prog, stage=f"กำลังเตรียมภาพและเสียง ฉาก {i + 1}/{len(scenes)}")
+            # Cartoon mode: draw a unique heartwarming storybook illustration for each scene.
+            if cartoon_mode and _cartoon_mod:
+                _job_update(job_id, progress=base_prog, stage=f"กำลังวาดภาพการ์ตูน ฉาก {i + 1}/{len(scenes)}")
+                scene_png = os.path.join(tmp, f"scene_{i}.jpg")
+                _cs_img = _cartoon_mod.render_scene(
+                    sc.get("title") or topic, sc.get("text") or topic, topic,
+                    idx=i + 1, total=len(scenes), size=(VIDEO_W, VIDEO_H), font_fn=_font,
+                )
+                _cs_img.save(scene_png, "JPEG", quality=90)
+                audio_path = os.path.join(tmp, f"scene_{i}.mp3")
+                audio_dur = 4.0
+                if _tts_save(sc.get("text") or sc.get("title") or topic, lang, audio_path, rate):
+                    audio_dur = max(1.5, _duration(audio_path))
+                else:
+                    _silence_wav(audio_path, audio_dur)
+                scene_items.append({"png": scene_png, "audio": audio_path, "audio_dur": audio_dur})
+                if not any(c.get("source") == "zyphere_cartoon_studio" for c in credits):
+                    credits.append({"title": "Zyphere Cartoon Studio (ในบ้าน)", "creator": "Zyphere AI",
+                                    "license": "generated in-house", "source": "zyphere_cartoon_studio", "page": ""})
+                continue
             q = sc.get("query") or sc.get("title") or topic
             if q not in cache:
                 try:
@@ -5532,7 +5568,7 @@ class Handler(SimpleHTTPRequestHandler):
                 prov = {"configured": []}
             self._send_json(200, {
                 "ok": True,
-                "version": 23,
+                "version": 24,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "build": {"python": platform.python_version()},
                 "multi_agent": MULTI_AGENT.status() if MULTI_AGENT else {"ok": False, "error": "unavailable"},
@@ -6370,7 +6406,7 @@ class Handler(SimpleHTTPRequestHandler):
             status = {
                 "ok": True,
                 "name": "zyphere",
-                "version": 23,
+                "version": 24,
                 "build": {
                     "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     "python": platform.python_version(),
@@ -6410,7 +6446,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "name": "zyphere",
-                "version": 23,
+                "version": 24,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "providers": prov,
                 "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "tech_radar": bool(TECH_RADAR), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "web_evidence": bool(EXT_KNOWLEDGE)},
@@ -8247,6 +8283,26 @@ class Handler(SimpleHTTPRequestHandler):
             got = BRAIN.learn_text(text, body.get("source") or "user") if BRAIN else []
             self._send_json(200, {"ok": True, "learned": got, "stats": BRAIN.stats() if BRAIN else {}})
             return
+        if u.path in ("/api/video", "/api/video/create", "/api/video/generate"):
+            try:
+                payload = dict(body or {})
+                topic = _clip(payload.get("topic") or payload.get("prompt") or "Zyphere", 160)
+                payload["topic"] = topic
+                if not payload.get("lang"):
+                    payload["lang"] = _detect_lang(topic)
+                if not payload.get("seconds"):
+                    payload["seconds"] = 24
+                if not payload.get("quality"):
+                    payload["quality"] = "hd"
+                job = create_video_job(payload)
+                self._send_json(200, {"ok": True, "id": job["id"], "status": job["status"],
+                                      "progress": job["progress"], "stage": job["stage"],
+                                      "status_url": "/api/video/status?id=" + job["id"],
+                                      "video_url": "/media/video_" + job["id"] + ".mp4",
+                                      "title": job.get("title")})
+            except Exception as e:
+                self._send_json(400, {"ok": False, "error": _clip(str(e), 200)})
+            return
         if u.path == "/api/ask":
             if RATE and not RATE.allow(self.client_address[0] + ":ask", 20, 60):
                 self._send_json(429, {"ok": False, "error": "คำขอเร็วเกินไป กรุณารอสักครู่ครับ"})
@@ -8285,6 +8341,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not clean:
                 self._send_json(400, {"ok": False, "error": "empty message"})
                 return
+            last_text = str(msgs[-1].get("content", ""))
             # Safety gate (Zyphere's own #1 gap) - check user text before LLM
             if SAFETY:
                 try:
@@ -8295,6 +8352,71 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                 except Exception:
                     pass
+            # Direct video request: start a real render job immediately with visible status.
+            try:
+                _vq = str(last_text or "")
+                _vl = _vq.lower()
+                _v_make = bool(re.search(r"(สร้างวีดีโอ|สร้างวิดีโอ|ทำวีดีโอ|ทำวิดีโอ|จัดวีดีโอ|จัดวิดีโอ|ผลิตวีดีโอ|ผลิตวิดีโอ|วาดวีดีโอ|วาดวิดีโอ|สร้างคลิป|ทำคลิป|จัดคลิป|create (a )?(cartoon )?(video|clip)|make (a )?(cartoon )?(video|clip|animation)|generate (a )?(cartoon )?(video|clip)|animate|จัดทำวีดีโอ)", _vl, re.I))
+                _v_query_only = bool(re.search(r"(สถานะวิดีโอ|video status|รายการวิดีโอ|video list|ดูวีดีโอ|ดูวิดีโอ|สรุปวิดีโอ|วิเคราะห์วิดีโอ|ดาวน์โหลดวิดีโอ|video job|โหลดวิดีโอ)", _vl, re.I))
+                if _v_make and not _v_query_only:
+                    _cartoon = False
+                    try:
+                        import cartoon_studio as _cs_mod
+                        _cartoon = bool(_cs_mod.is_cartoon_request(_vq))
+                    except Exception:
+                        _cartoon = bool(re.search(r"(การ์ตูน|cartoon|anime|ซึ้ง|นิทาน|storybook)", _vl, re.I))
+                    _lang = _detect_lang(_vq)
+                    # Extract a topic from the prompt, stripping meta "wait / I'll show you" chatter.
+                    _topic = _vq
+                    _topic = re.sub(r"(ขอเวลาแป๊บเดียว|เดี๋ยวเอาผลงานมาให้ชม|เดี๋ยวจัดให้|ให้เลยครับ|ให้เลยค่ะ|ครับ|ค่ะ|please|right now|I will show you|just a moment)", " ", _topic, flags=re.I)
+                    _topic = re.sub(r"^(จัด|สร้าง|ทำ|ผลิต|วาด|สร้างภาพ|วิดีโอ|วีดีโอ|คลิป|การ์ตูน|video|vdo|cartoon|make|create|generate)\s*", " ", _topic.strip(), flags=re.I)
+                    _topic = re.sub(r"(แนวซึ้ง|ซึ้ง ๆ|ซึ้งๆ|heartwarming|touching|การ์ตูน|cartoon|วิดีโอ|วีดีโอ|video|คลิป|ให้ผม|ให้เรา|มาให้ชม|ให้ชม)", " ", _topic, flags=re.I)
+                    _topic = _clip(re.sub(r"\s+", " ", _topic).strip(" ,.!?-–—:|"), 120)
+                    if len(_topic) < 3:
+                        _topic = "ความอบอุ่นของบ้านและคนที่เรารัก" if _lang == "th" else "the warmth of home and the people we love"
+                    _secs = 24
+                    _m = re.search(r"(\d+)\s*(วินาที|seconds?|sec)", _vl)
+                    if _m:
+                        _secs = max(10, min(90, int(_m.group(1))))
+                    _payload = {"topic": _topic, "lang": _lang, "seconds": _secs, "quality": "hd",
+                                "style": "cartoon" if _cartoon else "clean", "cartoon": _cartoon}
+                    if _cartoon:
+                        try:
+                            import cartoon_studio as _cs_mod
+                            _payload["script"] = _cs_mod.heartwarming_script(_topic, _lang, _secs)
+                        except Exception:
+                            pass
+                    _job = create_video_job(_payload)
+                    _jid = _job["id"]
+                    _host = (self.headers.get("Host") or "").strip()
+                    _proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip()
+                    _origin = (_proto + "://" + _host) if _host else ""
+                    _status_path = "/api/video/status?id=" + _jid
+                    _status_abs = _origin + _status_path
+                    _vtext = (
+                        "เริ่มทำงานแล้วครับ (ทำจริง) — งานสร้างวีดีโอเริ่มที่เซิร์ฟเวอร์แล้ว ไม่ต้องรอคำสั่งซ้ำ\n\n"
+                        + ("- สไตล์: การ์ตูนแนวซึ้ง ๆ (วาดภาพการ์ตูนในบ้าน + เสียงบรรยาย)\n" if _cartoon else "- สไตล์: วิดีโอประกอบภาพ/ข้อความ/เสียงบรรยาย\n")
+                        + f"- เรื่อง/หัวข้อ: {_topic}\n"
+                        + f"- Job ID: `{_jid}`\n"
+                        + f"- ความยาวเป้าหมาย: {_secs} วินาที\n"
+                        + f"- สถานะแบบ realtime: {_status_abs}\n\n"
+                        + "ขั้นตอนที่กำลังทำงาน (มีสถานะให้เห็นทุกขั้น):\n"
+                        + "1. เตรียมโครงเรื่องและบทบรรยาย\n"
+                        + ("2. วาดภาพการ์ตูนแยกแต่ละฉาก (in-house ไม่ซ้ำเดิม)\n" if _cartoon else "2. เตรียมภาพและเสียงแต่ละฉาก\n")
+                        + "3. เรนเดอร์ฉาก + เสียงบรรยาย\n"
+                        + "4. ประกอบเป็นไฟล์ MP4 และแสดงลิงก์ดาวน์โหลด\n\n"
+                        + "หน้าแชทจะแสดงแถบความคืบหน้าและข้อความสถานะให้ดูสด ๆ ระหว่างทำงานครับ"
+                    )
+                    self._send_json(200, {"ok": True, "text": _vtext, "video_job": _job,
+                                          "video_job_id": _jid, "status_url": _status_path,
+                                          "status": {"version": 24, "routed": "video_job"}})
+                    return
+            except Exception as _v_e:
+                try:
+                    if BRAIN: BRAIN.log_gap("video route failed: " + str(_v_e)[:120], "api_ask_video")
+                except Exception:
+                    pass
+
             # Direct image request: generate now (no stalling/waiting reply).
             try:
                 _img_q = str(last_text or "")
@@ -8321,7 +8443,7 @@ class Handler(SimpleHTTPRequestHandler):
                         + (_abs and f"![Zyphere image]({_abs})\n\n" or "")
                         + "????????: ?????????????????? diffusion/photoreal ?????????????? ??????????? image model/provider ?? env ???? (????????????????/???)."
                     )
-                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 23, "routed": "own_image_lab"}})
+                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 24, "routed": "own_image_lab"}})
                     return
             except Exception as _img_e:
                 try:
@@ -8438,7 +8560,7 @@ class Handler(SimpleHTTPRequestHandler):
                     f"- autonomous: enabled={am.get('enabled')} running={am.get('running')} interval_sec={am.get('interval_sec')}\n\n"
                     "รันพัฒนาได้ทันที: เรียก `POST /api/improve/run` หรือ `/api/do` `{\"action\":\"self_improve\"}` (ตรวจสอบผลก่อนนำไปใช้จริง)."
                 )
-                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 23, "mode": "self_improve_status"}})
+                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 24, "mode": "self_improve_status"}})
                 return
             # Long-form book/article requests: route to one-shot runner so we don't
             # return a short Q&A draft. This gives plan/write/verify/save/report.
@@ -8463,7 +8585,7 @@ class Handler(SimpleHTTPRequestHandler):
                             f"ติดตามความคืบหน้าที่ปุ่ม \"งานยาว/เขียนหนังสือ (ครบวงจร)\" หรือ API `/api/task/job?job_id={jid}`\n"
                             f"เมื่อเสร็จจะมีไฟล์/ตัวอย่างหนังสือและรายงานว่า complete จริงหรือไม่ (ไม่อ้างว่าเสร็จถ้ายังไม่ครบ)"
                         )
-                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 23, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
+                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 24, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
                         return
                     # if no keys / unavailable, fall through to normal answer (honest)
             modes = [m for m in (story_mode, longform_mode) if m]
@@ -8595,7 +8717,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "intent": (intent or {}).get("intent") if intent else None,
                        "rag_hits": (rag_info or {}).get("hits") if rag_info else 0,
                        "self_corrected": corrections,
-                       "status": {"version": 23, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
+                       "status": {"version": 24, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
             if evidence_meta:
                 payload["evidence"] = evidence_meta
             self._send_json(200, payload)
