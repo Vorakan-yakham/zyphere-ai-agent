@@ -792,7 +792,7 @@ body.busy .logo .lg .blades,body.busy .a.busy .lg .blades{
 <div><label>ความยาว (วินาที)</label><input type="number" id="vLen" min="10" max="90" value="30"></div>
 <div><label>ภาษาเสียงบรรยาย</label><select id="vLang"><option value="auto">อัตโนมัติ</option><option value="th">ไทย</option><option value="en">English</option></select></div>
 </div>
-<label>สไตล์</label><select id="vStyle"><option value="clean">สะอาด ทันสมัย</option><option value="dark">เข้ม ดราม่า</option><option value="warm">อบอุ่น เป็นกันเอง</option></select>
+<label>สไตล์</label><select id="vStyle"><option value="clean">สะอาด ทันสมัย</option><option value="dark">เข้ม ดราม่า</option><option value="warm">อบอุ่น เป็นกันเอง</option><option value="cartoon">🎨 การ์ตูนซึ้ง ๆ (วาดในบ้าน)</option></select>
 <button class="sb go" id="vGo" style="justify-content:center;margin-top:14px">สร้างวิดีโอ</button>
 <div id="vProg" style="display:none;margin-top:12px"><div class="pbar"><i id="vBar"></i></div><div class="status" id="vStage"></div></div>
 <div class="status" id="vErr"></div>
@@ -1107,11 +1107,11 @@ async function ask(msgs,img,sig,on,sys){
  // No personal key? Fall back to server-side AI proxy (works for every user)
  try{
   const r=await fetch(localBase()+'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(m=>({role:m.role,content:String(m.content||'').slice(0,8000)})),system:typeof sys==='string'?sys:''}),signal:sig});
-  if(r.ok){const j=await r.json();if(j&&j.text){try{lastServerEvidence=j.evidence||null}catch(e){} return cleanAns(j.text)}}
+  if(r.ok){const j=await r.json();if(j&&j.text){try{lastServerEvidence=j.evidence||null;lastServerVideoJob=j.video_job_id||null;lastServerStatusUrl=j.status_url||""}catch(e){} return cleanAns(j.text)}}
  }catch(e){}
  throw new Error(errs.join('\n')||'ขณะนี้ระบบ AI ยังไม่พร้อม กรุณาลองใหม่ในอีกสักครู่ครับ')}
 
-let lastServerEvidence=null;
+let lastServerEvidence=null,lastServerVideoJob=null,lastServerStatusUrl="";
 function mkStream(body,voice){
  let txt='',timerId=null,lastPaint=0;
  const paint=()=>{timerId=null;lastPaint=Date.now();body.innerHTML=md(txt);const chat=$('chat');if(chat)chat.scrollTop=1e9;if(voice){const ov=$('ovT');if(ov)ov.textContent=plain(txt);}};
@@ -1759,18 +1759,54 @@ async function send(voice){
     st.done();
    }
    else if(agentOn){reply=await runAgent(msgs,um.imgs.length?um.imgs:null,voice,body)}
-   else{const st=mkStream(body,voice);lastServerEvidence=null;reply=await ask(msgs,um.imgs.length?um.imgs:null,ctrl.signal,x=>{st.push(x);feedStreamSpeak(x,voice||voiceOn)},sysPrompt(lastLang,voice,isCode(t)));serverEvidence=lastServerEvidence;st.done()}
+   else{const st=mkStream(body,voice);lastServerEvidence=null;lastServerVideoJob=null;reply=await ask(msgs,um.imgs.length?um.imgs:null,ctrl.signal,x=>{st.push(x);feedStreamSpeak(x,voice||voiceOn)},sysPrompt(lastLang,voice,isCode(t)));serverEvidence=lastServerEvidence;st.done()}
   }
  }
  catch(e){ok=false;reply=e.name==='AbortError'?(reply||'(หยุดแล้ว)'):'เกิดข้อผิดพลาด:\n'+redact(e.message)}
  if(ok&&!local&&knowCtx&&reply.length<8000&&getK('zy_critique')==='1')reply=await critiqueAnswer(t,reply,knowCtx);
   setBusy(false);c.m.push({r:'assistant',c:reply,q:t,evidence:serverEvidence||undefined});save();view();
+   if(lastServerVideoJob){startZyVideoStatus(lastServerVideoJob);lastServerVideoJob=null;}
   // Zyphere learns from this real conversation turn (local backend only).
   try{fetch(localBase()+'/api/conversation/learn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:t,assistant:reply})}).catch(()=>{})}catch(e){}
  if(ok&&(voice||voiceOn)){const b=$('col').lastChild.querySelector('.spk');if(voice)orb('speak');if(streamSpoke)flushStreamSpeak();else speak(reply,b)}
   if(ok){try{await api('/api/brain/auto',{method:'POST',body:JSON.stringify({q:t,a:reply,voice:!!voice,lang:lastLang})})}catch(e){}}
  if(ok) await maybeAutoRemember(t,reply);
  else if(voice&&!ok){call=false;endCall()}}
+
+// Live job status card for videos started from chat (/api/ask -> create_video_job)
+function startZyVideoStatus(jobId){
+  const base=localBase(); if(!base||!jobId)return;
+  let el=document.getElementById('zyVideoStatus');
+  if(el)el.remove();
+  el=document.createElement('div');
+  el.id='zyVideoStatus';
+  el.style.cssText='position:fixed;right:18px;bottom:18px;z-index:9999;width:340px;max-width:calc(100vw - 36px);background:#fff;border:1px solid #dadce0;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:14px 16px;font:14px/1.6 system-ui,sans-serif;color:#202124';
+  el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:6px"><span>🎬 กำลังสร้างวีดีโอ</span><button type="button" id="zyVideoClose" style="border:0;background:none;cursor:pointer;font-size:16px">✕</button></div><div id="zyVideoStage" style="color:#5f6368;font-size:13px">อยู่ในคิว...</div><div style="height:7px;background:#e8eaed;border-radius:6px;margin:9px 0;overflow:hidden"><div id="zyVideoBar" style="height:100%;width:3%;background:linear-gradient(90deg,#38bdf8,#2dd4bf);transition:width .5s"></div></div><div id="zyVideoLink" style="font-size:13px"></div>';
+  document.body.appendChild(el);
+  const close=()=>{if(el.parentNode)el.parentNode.removeChild(el);if(timer){clearInterval(timer);timer=null}};
+  document.getElementById('zyVideoClose').onclick=close;
+  const stage=document.getElementById('zyVideoStage');
+  const bar=document.getElementById('zyVideoBar');
+  const link=document.getElementById('zyVideoLink');
+  let timer=null;
+  const poll=async()=>{
+    try{
+      const r=await fetch(base+'/api/video/status?id='+encodeURIComponent(jobId),{cache:'no-store'});
+      const st=await r.json();
+      if(!r.ok)throw new Error(st.error||('HTTP '+r.status));
+      const p=Math.max(3,Math.min(99,st.progress||0));
+      bar.style.width=p+'%';
+      stage.textContent=(st.stage||'กำลังทำงาน...')+' ('+p+'%)';
+      if(st.status==='done'){
+        clearInterval(timer);timer=null;bar.style.width='100%';stage.textContent='✅ เสร็จแล้ว ('+st.title+')';
+        link.innerHTML='<a href="'+esc(base+(st.url||''))+'" download style="color:#1a73e8;font-weight:600">⬇ ดาวน์โหลดวีดีโอ MP4</a>'+(st.credits&&st.credits.length?'<div style="margin-top:6px;color:#5f6368;font-size:12px">เครดิต: '+esc(st.credits.map(c=>c.source||c.title).slice(0,3).join(', '))+'</div>':'');
+      }else if(st.status==='error'){
+        clearInterval(timer);timer=null;stage.textContent='❌ ไม่สำเร็จ: '+esc(st.error||'unknown');
+      }
+    }catch(e){stage.textContent='รอสถานะ... '+esc(String(e.message||e).slice(0,80))}
+  };
+  poll();timer=setInterval(poll,1500);
+}
 
 // video maker
 let vidBusy=false,vidTimer=null;
@@ -1812,9 +1848,11 @@ async function createVideo(){
  const lang=vLangFor(topic);
  vidBusy=true;$('vErr').textContent='';$('vOut').style.display='none';$('vProg').style.display='block';$('vBar').style.width='3%';$('vStage').textContent='กำลังวางโครงเรื่อง...';$('vGo').disabled=true;$('vGo').style.opacity='.6';
  try{
-  const script=await buildVideoScript(topic,seconds,lang);
-  $('vBar').style.width='8%';$('vStage').textContent='กำลังส่งงานไปยังเซิร์ฟเวอร์...';
-  const j=await api('/api/video',{method:'POST',body:JSON.stringify({topic,lang,seconds,script,style:$('vStyle').value,rate:+getK('zy_rate')||1.1})});
+  const vstyle=$('vStyle').value;
+  const isCartoon=(vstyle==='cartoon')||/การ์ตูน|cartoon|anime|ซึ้ง|storybook/i.test(topic);
+  const script=(isCartoon?null:await buildVideoScript(topic,seconds,lang));
+  $('vBar').style.width='8%';$('vStage').textContent=isCartoon?'กำลังส่งงานการ์ตูนไปยังเซิร์ฟเวอร์...':'กำลังส่งงานไปยังเซิร์ฟเวอร์...';
+  const j=await api('/api/video',{method:'POST',body:JSON.stringify({topic,lang,seconds,script:script||undefined,style:isCartoon?'cartoon':vstyle,cartoon:!!isCartoon,rate:+getK('zy_rate')||1.1})});
   if(!j.ok||!j.id)throw new Error(j.error||'สร้างงานไม่สำเร็จ');
   const id=j.id,started=Date.now();let fails=0;
   await new Promise((res,rej)=>{
