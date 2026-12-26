@@ -24,6 +24,7 @@ param(
     "image_compositor.py",
     "cartoon_studio.py",
     "visual_designer.py",
+    "real_photo.py",
     "index.html",
     "EVAL_HARNESS.md",
     "auto_upload_after_edit.ps1",
