@@ -25,6 +25,7 @@ param(
     "cartoon_studio.py",
     "visual_designer.py",
     "real_photo.py",
+    "nano_banana.py",
     "index.html",
     "EVAL_HARNESS.md",
     "auto_upload_after_edit.ps1",
