@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2026-12-25T22:02:42.376427Z
+เวลา: 2026-12-26T02:08:22.895785Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -29,8 +29,8 @@
 | revenue_auto | {"ok": true, "summary": {}} |
 | samples | {"ok": true, "summary": {}} |
 | typeset | {"ok": true, "summary": {}} |
-| ebook_complete | {"ok": true, "summary": {"books": 0}} |
-| ebook | {"ok": false, "summary": {}} |
+| ebook_complete | {"ok": true, "summary": {"books": 6}} |
+| ebook | {"ok": true, "summary": {}} |
 | ebook_editor | {"ok": false, "summary": {}} |
 | differentiation | {"ok": true, "summary": {}} |
 | council_briefing | {"ok": true, "summary": {}} |
@@ -39,7 +39,7 @@
 | solver | {"ok": true, "summary": {}} |
 | devices | {"ok": false, "summary": {}} |
 | knowledge | {"ok": true, "summary": {}} |
-| disciplines | {"ok": true, "summary": {"count": 3}} |
+| disciplines | {"ok": true, "summary": {"count": 0}} |
 | brain | {"ok": true, "summary": {"round": 1}} |
 | imagination | {"ok": true, "summary": {}} |
 | media | {"ok": true, "summary": {"status": "both"}} |
@@ -214,7 +214,7 @@
 | modernize_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | it_review_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | next_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse5 | {"ok": true, "fix": null, "keep": null} |
+| reasoning_pulse5 | {"ok": false, "fix": null, "keep": null} |
 | pagefix_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | selfnudge_pulse5 | {"ok": true, "fix": null, "keep": null} |
