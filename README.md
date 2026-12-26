@@ -252,3 +252,8 @@ UNSPLASH_ACCESS_KEY=...
 - `own_image_lab.py` now uses this engine by default (`legacy=True` keeps the old 12-module pipeline), fixing a missing `import re` that previously caused `NameError` in `parse_prompt`.
 - `cartoon_studio.py` now uses a topic-aware 4-beat storyboard with a different setting/camera/light per scene, instead of stamping one fixed hills-and-house drawing.
 - Honest scope: algorithmic illustration and compositing in-house (Pillow), NOT diffusion/photoreal and NOT external model weights.
+
+## Honest capability boundary & real-photo mode (v25.1)
+- On this local machine: GTX 750 2 GB (~1.5 GB free VRAM), no PyTorch/diffusers/ONNX runtime, no image-model weights, no image-provider API keys. True photoreal generation from scratch is **not feasible here** and not feasible on Render free CPU tiers.
+- What IS available now without any key: `real_photo.py` searches Openverse / Wikimedia Commons for **real licensed photographs** (Thai -> English query translation + keyword broadening), verifies/normalises the image, saves attribution manifest, and labels it honestly as *found real photography, not generated*. Trigger with `ภาพถ่ายจริง ...` / `real photo ...` in chat or `mode="photo"` on `/api/image/studio/generate`.
+- To add genuine diffusion/photoreal *generation*, you must supply an external image provider/GPU environment via env vars; we will not fabricate weights or pretend algorithmic illustration is diffusion.
