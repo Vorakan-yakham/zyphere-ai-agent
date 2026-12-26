@@ -6827,7 +6827,16 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 prompt = str(body.get("prompt") or ((str(body.get("title") or "Zyphere") + " " + str(body.get("subtitle") or "")).strip()) or "Zyphere")
                 mode = str(body.get("mode") or "").lower().strip()
+                wants_photo = (mode == "photo") or bool(re.search(r"(ภาพถ่ายจริง|รูปถ่ายจริง|ภาพจริง|รูปจริง|ถ่ายภาพ|real\s*photo|photograph|stock\s*photo)", prompt, re.I))
                 wants_composite = (mode == "composite") or bool(re.search(r"(photoshop|โฟโต้ช็อป|เลเยอร์|layer|คอมโพสิต|composite|รวมภาพ|ซ้อนภาพ|วางภาพ|ตัดต่อภาพ|blend|overlay|mask|หลายแหล่ง|หลายภาพ|stock|openverse|wikimedia)", prompt, re.I))
+                if wants_photo:
+                    import real_photo as _rp
+                    res = dict(_rp.fetch(prompt))
+                    res.setdefault("ok", False)
+                    res["engine"] = "zyphere_real_photo_finder"
+                    res["generative_diffusion"] = False
+                    self._send_json(200 if res.get("ok") else 404, res)
+                    return
                 if wants_composite:
                     import image_compositor as _ic
                     res = _ic.compose(prompt, n_sources=max(2, min(6, int(body.get("n_sources") or 4))))
@@ -8429,6 +8438,32 @@ class Handler(SimpleHTTPRequestHandler):
                 _img_edit = bool(re.search(r"(แก้รูป|แก้ภาพ|ปรับรูป|ปรับภาพ|แก้ไขรูป|แก้ไขภาพ|edit (this )?(image|photo|picture))", _img_q, re.I))
                 _img_summary = bool(re.search(r"(ภาพรวม|สรุปภาพรวม|big picture)", _img_q, re.I))
                 if _img_req and not _img_edit and not _img_summary:
+                    try:
+                        import real_photo as _rp
+                        _want_photo = _rp.is_photo_request(_img_q)
+                    except Exception:
+                        _want_photo = False
+                    if _want_photo:
+                        _pr = _rp.fetch(_img_q)
+                        if _pr.get("ok"):
+                            _pfn = os.path.basename(str(_pr.get("file") or ""))
+                            _purl = "/media/" + _pfn
+                            host = (self.headers.get("Host") or "").strip()
+                            proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip()
+                            origin = (proto + "://" + host) if host else ""
+                            _pabs = (origin + _purl) if origin else _purl
+                            _pmsg = (
+                                "หาภาพถ่ายจริงให้แล้วครับ (ค้นจากคลังภาพฟรี ไม่ได้สร้างภาพใหม่)\n\n"
+                                f"- คำค้น: {_clip(_pr.get('attribution', {}).get('query') or _img_q, 180)}\n"
+                                f"- ไฟล์: {_pfn}\n"
+                                f"- เครดิต/สัญญาอนุญาต: {_clip(_pr.get('credit') or '-', 260)}\n\n"
+                                + f"![ภาพถ่ายจริง]({_pabs})\n\n"
+                                + "ตามตรง: นี่คือภาพถ่ายจริงที่ค้นและนำมาให้ พร้อมเครดิต ไม่ใช่ภาพที่โมเดลสร้างขึ้นใหม่ "
+                                  "เครื่องนี้ไม่มี GPU/โมเดล diffusion จึงยังสร้างภาพโฟโตเรียลจากศูนย์ไม่ได้"
+                            )
+                            self._send_json(200, {"ok": True, "text": _pmsg, "photo": _pr,
+                                                  "image_url": _pabs, "status": {"version": 25, "routed": "real_photo"}})
+                            return
                     import own_image_lab as _oil
                     _img = _oil.generate(_img_q, apply=True)
                     _img = dict(_img or {})
