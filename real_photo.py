@@ -1,0 +1,143 @@
+# -*- coding: utf-8 -*-
+"""Zyphere Real Photo Finder — licensed real photography, no image generation.
+
+Honest scope: this does NOT generate a photorealistic image. It searches
+Openverse / Wikimedia Commons for real photographs under permissive licences,
+verifies and normalises the file, and returns full attribution.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from PIL import Image
+
+import image_compositor as ic
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+MEDIA = os.path.join(ROOT, "media")
+
+_PHOTO_RE = re.compile(
+    r"(ภาพถ่ายจริง|รูปถ่ายจริง|ภาพจริง|รูปจริง|ถ่ายภาพ|photo(?:graph|real)?|real\s+photo|stock\s+photo)",
+    re.I,
+)
+_META_RE = re.compile(
+    r"(สร้าง|ทำ|วาด|ออกแบบ|ให้เลย|ให้ผม|ให้เรา|ครับ|ค่ะ|please|generate|make|draw|design|create)\s*",
+    re.I,
+)
+
+
+def is_photo_request(text: str) -> bool:
+    return bool(_PHOTO_RE.search(str(text or "")))
+
+
+def build_query(prompt: str) -> str:
+    q = _PHOTO_RE.sub(" ", str(prompt or ""))
+    q = _META_RE.sub(" ", q)
+    q = re.sub(r"\s+", " ", q).strip(" ,.!?-–—:|") or "nature landscape"
+    return q[:130]
+
+
+def _to_english(text: str) -> str:
+    """Thai -> English via MyMemory so Openverse/Wikimedia can find real matches."""
+    if not re.search(r"[ก-๙]", str(text or "")):
+        return str(text or "")
+    try:
+        import requests
+        r = requests.get("https://api.mymemory.translated.net/get",
+                         params={"q": text[:180], "langpair": "th|en"},
+                         headers={"User-Agent": "ZyphereAI/1.0"}, timeout=12)
+        r.raise_for_status()
+        out = ((r.json().get("responseData") or {}).get("translatedText") or "").strip()
+        if out and "MYMEMORY WARNING" not in out.upper():
+            return out[:130]
+    except Exception:
+        pass
+    # tiny offline fallback for common words when network translation is unavailable
+    for th, en in (("ทะเล", "sea"), ("พระอาทิตย์ตก", "sunset"), ("ตะวันตก", "sunset"),
+                   ("บ้าน", "house"), ("ป่า", "forest"), ("ภูเขา", "mountain"),
+                   ("เมือง", "city"), ("ฝน", "rain"), ("ดอกไม้", "flowers"),
+                   ("แมว", "cat"), ("สุนัข", "dog"), ("อวกาศ", "space"), (" seas", "sea")):
+        text = re.sub(th, en, text, flags=re.I)
+    return text[:130]
+
+
+def fetch(prompt: str, n: int = 8) -> dict:
+    query = build_query(prompt)
+    results = ic.search_images(query, n=max(3, min(12, int(n or 8))))
+    if not results and re.search(r"[ก-๙]", query):
+        en = _to_english(query)
+        if en and en.lower() != query.lower():
+            results = ic.search_images(en, n=max(3, min(12, int(n or 8))))
+            if results:
+                query = en
+    if not results:
+        # broaden: keep only the most meaningful keywords
+        words = [w for w in re.split(r"\W+", query.lower())
+                 if len(w) > 2 and w not in ("the", "and", "with", "for", "real", "photo",
+                                             "photograph", "image", "picture", "of", "in", "a")]
+        if words:
+            short = " ".join(words[:3])
+            results = ic.search_images(short, n=max(3, min(12, int(n or 8))))
+            if results:
+                query = short
+    if not results:
+        # transient API hiccup or over-specific phrase: retry with first keyword
+        import time as _t
+        _t.sleep(0.4)
+        key = re.split(r"\W+", query.lower())[0] if query else "landscape"
+        results = ic.search_images(key or "landscape", n=max(3, min(12, int(n or 8))))
+        if results:
+            query = key
+    errors = []
+    for it in results:
+        url = it.get("url") or ""
+        tmp = os.path.join(MEDIA, "_photo_candidate_" + str(int(time.time() * 1000)) + ".img")
+        try:
+            ic._download_image(url, tmp)
+            with Image.open(tmp) as im:
+                im.load()
+                if im.width < 480 or im.height < 320:
+                    raise RuntimeError("image too small")
+                im = im.convert("RGB")
+                im.thumbnail((1600, 1600), Image.LANCZOS)
+                safe = re.sub(r"[^a-zA-Z0-9ก-๙_-]+", "_", query)[:28].strip("_") or "photo"
+                name = "photo_%s_%d.jpg" % (safe, int(time.time() * 1000) % 100000000)
+                out = os.path.join(MEDIA, name)
+                im.save(out, "JPEG", quality=90)
+            os.makedirs(MEDIA, exist_ok=True)
+            manifest = {
+                "query": query, "prompt": str(prompt or "")[:220],
+                "title": it.get("title") or query,
+                "creator": it.get("creator") or "",
+                "license": it.get("license") or "",
+                "source": it.get("source") or "",
+                "page": it.get("page") or "",
+                "original_url": url,
+                "file": out,
+                "generated": False,
+                "note": "Real licensed photograph from web archive, NOT generated by a diffusion model.",
+            }
+            json.dump(manifest, open(os.path.join(MEDIA, name + ".json"), "w", encoding="utf-8"),
+                      ensure_ascii=False, indent=2)
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+            credit = " — ".join([x for x in (it.get("title"), it.get("creator"),
+                                             it.get("license"), it.get("source")) if x])
+            return {"ok": True, "file": out, "file_name": name, "url": "/media/" + name,
+                    "credit": credit, "attribution": manifest, "candidates": len(results),
+                    "generated": False, "generative_diffusion": False,
+                    "engine": "zyphere_real_photo_finder",
+                    "note": "ค้นพบภาพถ่ายจริงจากแหล่งฟรี (ไม่ได้สร้างภาพใหม่ / ไม่ใช่ diffusion)"}
+        except Exception as e:
+            errors.append(str(e)[:80])
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+            continue
+    return {"ok": False, "error": "ไม่พบภาพถ่ายที่ดาวน์โหลดได้", "query": query,
+            "candidates": len(results), "detail": errors[:3], "generated": False}
