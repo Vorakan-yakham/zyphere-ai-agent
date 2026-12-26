@@ -6,8 +6,8 @@
 
 - Swiss Style (design)
 - Graphic communication
-- Peter Saville (graphic designer)
 - Graphic design
+- Peter Saville (graphic designer)
 - Typography
 - Visual Design Principles: An Empirical Study of Design Lore
 - The influence of the instruction of visual design principles on improving pre-service teachers’ visual literacy
