@@ -1,6 +1,6 @@
 # IT Integration Review — ตรวจครบวงจรโดยวิศวกร IT
 
-ผ่าน **26/26** · ไม่ผ่าน **0**
+ผ่าน **25/26** · ไม่ผ่าน **1**
 
 | ตรวจ | ผล | หลักฐาน |
 |---|---|---|
@@ -25,7 +25,7 @@
 | store uses 46 real photographic covers | PASS | real images=46 |
 | progress dashboard has 12 departments | PASS | PROGRESS.html cards |
 | all 46 sample files exist | PASS | samples/s_*.html count |
-| prices come from measured content (<=50) | PASS | price set [20, 25, 30, 35, 40, 45, 50] |
+| prices come from measured content (<=50) | FAIL | price set [80, 140, 170, 190, 210, 230, 260, 280, 300, 320, 360, 480] |
 | live /api/store/me gate | PASS | 200 {"ok": false, "error": "not logged in"} |
 | live /api/store/my-orders 401 | PASS | 401 |
 | live /api/auth/logout reachable | PASS | 200 |

@@ -1,10 +1,16 @@
 # เครื่องยนต์ความรู้ — เรียนรู้เพิ่มทุก รอบ
 
-ก่อน: 11 หัวข้อ / 45 ข้อเท็จจริง
-หลัง: 51 หัวข้อ / 220 ข้อเท็จจริง
+ก่อน: 5 หัวข้อ / 12 ข้อเท็จจริง
+หลัง: 51 หัวข้อ / 228 ข้อเท็จจริง
 
 | หัวข้อที่เรียนรู้ใหม่ | แหล่ง | facts |
 |---|---|---|
+| โครงสร้างประโยค | OpenAlex | 3 |
+| ย่อหน้า | OpenAlex, Wikidata | 4 |
+| บทความ | OpenAlex, Wikipedia | 4 |
+| wave function | OpenAlex, arXiv | 6 |
+| operators | OpenAlex, arXiv | 6 |
+| superposition | OpenAlex, arXiv | 6 |
 | Bell state | OpenAlex, arXiv | 6 |
 | nonlocality | OpenAlex, arXiv | 6 |
 | teleportation | OpenAlex, arXiv | 6 |
@@ -24,14 +30,8 @@
 | fields | OpenAlex | 3 |
 | waves | OpenAlex | 3 |
 | refraction | OpenAlex | 3 |
-| interference | OpenAlex | 3 |
-| diffraction | OpenAlex | 3 |
-| telescope | OpenAlex | 3 |
-| spectroscopy | OpenAlex | 3 |
-| photometry | OpenAlex | 3 |
-| stellar lifecycle | OpenAlex | 3 |
 
-ความรู้ในสมอง Zyphere: 33 รายการ · รอบเติบโตที่ 1
+ความรู้ในสมอง Zyphere: 34 รายการ · รอบเติบโตที่ 1
 
 - QA ยังมีจุดไม่ผ่าน → ran
 

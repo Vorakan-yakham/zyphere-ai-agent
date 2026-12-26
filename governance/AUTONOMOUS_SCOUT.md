@@ -4,16 +4,16 @@
 
 ## สิ่งที่โลกำลังทำ (ตัวอย่างจริง)
 
-- Graphic communication
 - Swiss Style (design)
+- Graphic communication
 - Peter Saville (graphic designer)
 - Graphic design
 - Typography
 - Visual Design Principles: An Empirical Study of Design Lore
 - The influence of the instruction of visual design principles on improving pre-service teachers’ visual literacy
 - Visual Design Principles for Usable Interfaces
-- Teaching Visual Design Principles for Computer Science Students
 - Analysis on visual design principles of a webpage
+- Teaching Visual Design Principles for Computer Science Students
 - Long-Horizon Analog Design Bench: Benchmarking Agents on Hours-Long Analog and Mixed-Signal Circuit Design Tasks
 - A Generic Fundus Image Enhancement Network Boosted by Frequency Self-supervised Representation Learning
 
