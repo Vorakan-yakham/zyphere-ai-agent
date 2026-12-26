@@ -5573,7 +5573,7 @@ class Handler(SimpleHTTPRequestHandler):
                 prov = {"configured": []}
             self._send_json(200, {
                 "ok": True,
-                "version": 25,
+                "version": 26,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "build": {"python": platform.python_version()},
                 "multi_agent": MULTI_AGENT.status() if MULTI_AGENT else {"ok": False, "error": "unavailable"},
@@ -6395,6 +6395,10 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/jarvis/presence":
             self._send_json(200, JARVIS.presence_note() if JARVIS else {"ok": False, "error": "unavailable"})
             return
+        if u.path == "/api/nano-banana/status":
+            import nano_banana as _nb
+            self._send_json(200, dict(_nb.status(), version=26))
+            return
         if u.path == "/api/health":
             def _provider_status():
                 out = {"configured": [], "local": False, "ollama_url": bool(os.environ.get("OLLAMA_URL", "").strip())}
@@ -6411,7 +6415,7 @@ class Handler(SimpleHTTPRequestHandler):
             status = {
                 "ok": True,
                 "name": "zyphere",
-                "version": 25,
+                "version": 26,
                 "build": {
                     "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     "python": platform.python_version(),
@@ -6451,7 +6455,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "name": "zyphere",
-                "version": 25,
+                "version": 26,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "providers": prov,
                 "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "tech_radar": bool(TECH_RADAR), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "web_evidence": bool(EXT_KNOWLEDGE)},
@@ -6823,12 +6827,59 @@ class Handler(SimpleHTTPRequestHandler):
                 else {"ok": False, "error": "unavailable"}
             self._send_json(200, res)
             return
+        if u.path == "/api/nano-banana/status":
+            import nano_banana as _nb
+            self._send_json(200, dict(_nb.status(), version=26))
+            return
+        if u.path == "/api/image/edit":
+            import nano_banana as _nb
+            _st = _nb.status()
+            if not _st["configured"]:
+                self._send_json(503, {"ok": False, "engine": "gemini_nano_banana",
+                                      "configured": False, "version": 26,
+                                      "error": "ยังไม่ได้ตั้งค่า GEMINI_API_KEY — ตั้งใน Environment (Render/local) เพื่อเปิดใช้ Nano Banana สำหรับสร้าง/ตัดต่อภาพระดับกราฟฟิก"})
+                return
+            try:
+                _sid = str(body.get("session") or self.client_address[0])
+                _prev = str(body.get("previous_interaction_id") or "") or _nb.recall(_sid)
+                _image = body.get("image") or body.get("image_url") or ""
+                if not _image and not _prev:
+                    self._send_json(400, {"ok": False, "error": "ต้องแนบภาพ (image) หรือระบุ previous_interaction_id"})
+                    return
+                _res = _nb.edit(str(body.get("prompt") or ""), image=_image if _image else None,
+                                previous_interaction_id=_prev,
+                                aspect_ratio=str(body.get("aspect_ratio") or ""),
+                                image_size=str(body.get("image_size") or ""),
+                                background=str(body.get("background") or ""),
+                                layers=int(body.get("layers") or 0),
+                                use_search=bool(body.get("use_search")),
+                                session_key=_sid)
+                self._send_json(200 if _res.get("ok") else 400, dict(_res, version=26))
+            except Exception as e:
+                self._send_json(400, {"ok": False, "error": _clip(str(e), 200)})
+            return
         if u.path == "/api/image/studio/generate":
             try:
                 prompt = str(body.get("prompt") or ((str(body.get("title") or "Zyphere") + " " + str(body.get("subtitle") or "")).strip()) or "Zyphere")
                 mode = str(body.get("mode") or "").lower().strip()
                 wants_photo = (mode == "photo") or bool(re.search(r"(ภาพถ่ายจริง|รูปถ่ายจริง|ภาพจริง|รูปจริง|ถ่ายภาพ|real\s*photo|photograph|stock\s*photo)", prompt, re.I))
                 wants_composite = (mode == "composite") or bool(re.search(r"(photoshop|โฟโต้ช็อป|เลเยอร์|layer|คอมโพสิต|composite|รวมภาพ|ซ้อนภาพ|วางภาพ|ตัดต่อภาพ|blend|overlay|mask|หลายแหล่ง|หลายภาพ|stock|openverse|wikimedia)", prompt, re.I))
+                import nano_banana as _nb
+                _nb_explicit = mode in ("nano_banana", "gemini", "edit", "retouch")
+                _nb_auto = _nb.available() and mode not in ("in_house", "composite", "photo") and not wants_photo and not wants_composite
+                if (_nb_explicit or _nb_auto) and mode != "photo":
+                    _src = body.get("image") or body.get("image_url") or None
+                    res = _nb.edit(prompt, image=_src,
+                                   previous_interaction_id=str(body.get("previous_interaction_id") or ""),
+                                   aspect_ratio=str(body.get("aspect_ratio") or ""),
+                                   image_size=str(body.get("image_size") or ""),
+                                   background=str(body.get("background") or ""),
+                                   layers=int(body.get("layers") or 0),
+                                   use_search=bool(body.get("use_search")),
+                                   session_key=str(body.get("session") or self.client_address[0]))
+                    self._send_json(200 if res.get("ok") else (503 if not res.get("configured", True) else 400),
+                                    dict(res, version=26))
+                    return
                 if wants_photo:
                     import real_photo as _rp
                     res = dict(_rp.fetch(prompt))
@@ -8423,7 +8474,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                     self._send_json(200, {"ok": True, "text": _vtext, "video_job": _job,
                                           "video_job_id": _jid, "status_url": _status_path,
-                                          "status": {"version": 25, "routed": "video_job"}})
+                                          "status": {"version": 26, "routed": "video_job"}})
                     return
             except Exception as _v_e:
                 try:
@@ -8435,8 +8486,47 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 _img_q = str(last_text or "")
                 _img_req = bool(re.search(r"(สร้างภาพ|สร้างรูป|ทำภาพ|ทำรูป|วาดภาพ|วาดรูป|ออกแบบภาพ|ออกแบบโปสเตอร์|โปสเตอร์|โลโก้|ภาพใหม่|รูปใหม่|จัดภาพให้|ทำภาพให้|ทำรูปให้|วาดให้|generate (an? )?image|make (an? )?image|draw (an? )?(image|picture|poster|logo)|create (an? )?(image|picture|poster|logo)|design (a )?(poster|logo|image))", _img_q, re.I))
-                _img_edit = bool(re.search(r"(แก้รูป|แก้ภาพ|ปรับรูป|ปรับภาพ|แก้ไขรูป|แก้ไขภาพ|edit (this )?(image|photo|picture))", _img_q, re.I))
+                _img_edit = bool(re.search(r"(แก้รูป|แก้ภาพ|ปรับรูป|ปรับภาพ|แก้ไขรูป|แก้ไขภาพ|ตัดต่อภาพ|ตัดต่อรูป|ตกแต่งภาพ|ตกแต่งรูป|เปลี่ยนพื้นหลัง|เปลี่ยนแสง|เปลี่ยนโทน|เปลี่ยนสี|ปรับแสง|ปรับสี|ลบคนออกจากภาพ|ลบวัตถุ|retouch|edit (this )?(image|photo|picture)|change (the )?(background|lighting|color)|remove .{1,30} from (the )?(image|photo))", _img_q, re.I))
                 _img_summary = bool(re.search(r"(ภาพรวม|สรุปภาพรวม|big picture)", _img_q, re.I))
+                if _img_edit and not _img_summary:
+                    import nano_banana as _nb
+                    _sid = str(body.get("session") or self.client_address[0])
+                    if not _nb.available():
+                        _emsg = (
+                            "งานตัดต่อ/ตกแต่งภาพระดับกราฟฟิกต้องใช้โมเดลภาพภายนอก (Google Gemini Nano Banana) "
+                            "ซึ่งยังไม่ได้ตั้งค่า GEMINI_API_KEY บนเซิร์ฟเวอร์นี้ครับ\n\n"
+                            "- ตั้ง `GEMINI_API_KEY` ใน Environment (Render Dashboard → Environment หรือ local env) แล้วกด Manual Deploy\n"
+                            "- หลังตั้งค่า พิมพ์คำสั่งเดิมได้เลย เช่น 'เปลี่ยนพื้นหลังเป็นทะเลตอนเย็น เก็บคนและแสงเดิม' "
+                            "หรือแนบภาพแล้วกดปุ่ม 'ตัดต่อภาพ (Nano Banana)' ในหน้าเว็บ\n"
+                            "- ตามตรง: เครื่องนี้ไม่มี GPU/โมเดล diffusion จึงไม่แกล้งทำเป็นตัดต่อโฟโตเรียลด้วยอัลกอริทึมในบ้านครับ"
+                        )
+                        self._send_json(200, {"ok": True, "text": _emsg,
+                                              "status": {"version": 26, "routed": "nano_banana_unconfigured"}})
+                        return
+                    _er = _nb.edit(_img_q, image=(body.get("image") or body.get("image_url") or None),
+                                   previous_interaction_id=(str(body.get("previous_interaction_id") or "") or _nb.recall(_sid)),
+                                   aspect_ratio=str(body.get("aspect_ratio") or ""),
+                                   image_size=str(body.get("image_size") or ""),
+                                   session_key=_sid)
+                    if _er.get("ok"):
+                        host = (self.headers.get("Host") or "").strip()
+                        proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip()
+                        origin = (proto + "://" + host) if host else ""
+                        _eabs = (origin + _er["url"]) if origin else _er["url"]
+                        _etxt = (
+                            "ตัดต่อ/ตกแต่งภาพให้แล้วครับ (Google Gemini Nano Banana)\n\n"
+                            f"- คำสั่ง: {_clip(_img_q, 220)}\n"
+                            f"- โมเดล: {_er.get('model')} · ไฟล์: {_er.get('file_name')}\n"
+                            f"- engine: gemini_nano_banana (โมเดลภายนอก Google, มี SynthID watermark; ไม่ใช่งานอัลกอริทึมในบ้าน/ไม่ใช่ Adobe Photoshop)\n\n"
+                            + f"![ผลตัดต่อ]({_eabs})\n\n"
+                            + "พิมพ์แก้ต่อได้เลยในข้อความถัดไป (ใช้บริบทภาพเดิมต่อเนื่อง ไม่ต้องแนบซ้ำ)"
+                        )
+                        self._send_json(200, {"ok": True, "text": _etxt, "image": _er,
+                                              "image_url": _eabs, "status": {"version": 26, "routed": "gemini_nano_banana_edit"}})
+                        return
+                    self._send_json(200, {"ok": False, "text": "ตัดต่อภาพไม่สำเร็จ: " + _clip(str(_er.get("error") or "unknown"), 220),
+                                          "status": {"version": 26, "routed": "gemini_nano_banana_edit_error"}})
+                    return
                 if _img_req and not _img_edit and not _img_summary:
                     try:
                         import real_photo as _rp
@@ -8459,11 +8549,37 @@ class Handler(SimpleHTTPRequestHandler):
                                 f"- เครดิต/สัญญาอนุญาต: {_clip(_pr.get('credit') or '-', 260)}\n\n"
                                 + f"![ภาพถ่ายจริง]({_pabs})\n\n"
                                 + "ตามตรง: นี่คือภาพถ่ายจริงที่ค้นและนำมาให้ พร้อมเครดิต ไม่ใช่ภาพที่โมเดลสร้างขึ้นใหม่ "
-                                  "เครื่องนี้ไม่มี GPU/โมเดล diffusion จึงยังสร้างภาพโฟโตเรียลจากศูนย์ไม่ได้"
+                                  "เครื่องนี้ไม่มี GPU/โมเดล diffusion จึงยังสร้างภาพโฟโตเรียลจากศูนย์ไม่ได้ (ตั้ง GEMINI_API_KEY เพื่อเปิดใช้ Gemini Nano Banana)"
                             )
                             self._send_json(200, {"ok": True, "text": _pmsg, "photo": _pr,
-                                                  "image_url": _pabs, "status": {"version": 25, "routed": "real_photo"}})
+                                                  "image_url": _pabs, "status": {"version": 26, "routed": "real_photo"}})
                             return
+                    try:
+                        import nano_banana as _nb
+                        if _nb.available():
+                            _sid = str(body.get("session") or self.client_address[0])
+                            _gr = _nb.generate(_img_q, session_key=_sid)
+                            if _gr.get("ok"):
+                                host = (self.headers.get("Host") or "").strip()
+                                proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip()
+                                origin = (proto + "://" + host) if host else ""
+                                _gabs = (origin + _gr["url"]) if origin else _gr["url"]
+                                _gtxt = (
+                                    "สร้างภาพให้แล้วครับ (Google Gemini Nano Banana)\n\n"
+                                    f"- Prompt: {_clip(_img_q, 220)}\n"
+                                    f"- โมเดล: {_gr.get('model')} · ไฟล์: {_gr.get('file_name')}\n"
+                                    f"- engine: gemini_nano_banana (โมเดลสร้างภาพภายนอก Google, มี SynthID watermark)\n\n"
+                                    + f"![Zyphere image]({_gabs})\n\n"
+                                    + "แก้ไขต่อได้ด้วยคำสั่ง เช่น 'เปลี่ยนแสงเป็นตอนเย็น' โดยไม่ต้องแนบภาพซ้ำ"
+                                )
+                                self._send_json(200, {"ok": True, "text": _gtxt, "image": _gr,
+                                                      "image_url": _gabs, "status": {"version": 26, "routed": "gemini_nano_banana"}})
+                                return
+                    except Exception as _nb_e:
+                        try:
+                            if BRAIN: BRAIN.log_gap("nano banana route failed: " + str(_nb_e)[:120], "api_ask_nb")
+                        except Exception:
+                            pass
                     import own_image_lab as _oil
                     _img = _oil.generate(_img_q, apply=True)
                     _img = dict(_img or {})
@@ -8487,9 +8603,9 @@ class Handler(SimpleHTTPRequestHandler):
                         f"- วิจารณ์ตัวเอง: {_score}/100 จาก {_n_cand} แบบร่าง · ประเด็นที่ตรวจพบ: {_clip(_issues, 140)}\n"
                         f"- engine: visual_designer / own_image_lab (algorithmic in-house, ไม่ใช่ diffusion)\n\n"
                         + (_abs and f"![Zyphere image]({_abs})\n\n" or "")
-                        + "ตามตรง: งานนี้เป็นการออกแบบเชิงอัลกอริทึมในบ้าน ไม่ใช่โมเดล diffusion/photo-real และไม่ได้คัดลอกน้ำหนักโมเดลภายนอก หากต้องการภาพถ่ายจริงจากโมเดลภายนอก ต้องตั้งค่า image model/provider ผ่าน env เอง"
+                        + "ตามตรง: งานนี้เป็นการออกแบบเชิงอัลกอริทึมในบ้าน ไม่ใช่โมเดล diffusion/photo-real และไม่ได้คัดลอกน้ำหนักโมเดลภายนอก หากต้องการภาพโฟโตเรียล/ตัดต่อระดับกราฟฟิก ให้ตั้ง GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ Gemini Nano Banana"
                     )
-                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 25, "routed": "own_image_lab"}})
+                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 26, "routed": "own_image_lab"}})
                     return
             except Exception as _img_e:
                 try:
@@ -8606,7 +8722,7 @@ class Handler(SimpleHTTPRequestHandler):
                     f"- autonomous: enabled={am.get('enabled')} running={am.get('running')} interval_sec={am.get('interval_sec')}\n\n"
                     "รันพัฒนาได้ทันที: เรียก `POST /api/improve/run` หรือ `/api/do` `{\"action\":\"self_improve\"}` (ตรวจสอบผลก่อนนำไปใช้จริง)."
                 )
-                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 25, "mode": "self_improve_status"}})
+                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 26, "mode": "self_improve_status"}})
                 return
             # Long-form book/article requests: route to one-shot runner so we don't
             # return a short Q&A draft. This gives plan/write/verify/save/report.
@@ -8631,7 +8747,7 @@ class Handler(SimpleHTTPRequestHandler):
                             f"ติดตามความคืบหน้าที่ปุ่ม \"งานยาว/เขียนหนังสือ (ครบวงจร)\" หรือ API `/api/task/job?job_id={jid}`\n"
                             f"เมื่อเสร็จจะมีไฟล์/ตัวอย่างหนังสือและรายงานว่า complete จริงหรือไม่ (ไม่อ้างว่าเสร็จถ้ายังไม่ครบ)"
                         )
-                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 25, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
+                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 26, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
                         return
                     # if no keys / unavailable, fall through to normal answer (honest)
             modes = [m for m in (story_mode, longform_mode) if m]
@@ -8763,7 +8879,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "intent": (intent or {}).get("intent") if intent else None,
                        "rag_hits": (rag_info or {}).get("hits") if rag_info else 0,
                        "self_corrected": corrections,
-                       "status": {"version": 25, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
+                       "status": {"version": 26, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
             if evidence_meta:
                 payload["evidence"] = evidence_meta
             self._send_json(200, payload)
@@ -8816,7 +8932,7 @@ def main():
     except Exception:
         pass
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), partial(Handler, directory=BASE_DIR))
-    print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=25", flush=True)
+    print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=26", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
