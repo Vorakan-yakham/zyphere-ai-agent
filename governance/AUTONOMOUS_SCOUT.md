@@ -1,6 +1,6 @@
 # Autonomous Scout — ออกไปดูโลกเอง ไม่รอใครป้อน
 
-แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, arXiv, HackerNews, GitHub
+แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, arXiv, HackerNews, Openverse, GitHub
 
 ## สิ่งที่โลกำลังทำ (ตัวอย่างจริง)
 
