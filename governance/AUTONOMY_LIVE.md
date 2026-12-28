@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2026-12-28T10:33:03.146323Z
+เวลา: 2026-12-28T21:13:24.036358Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -50,7 +50,7 @@
 | storetest | {"ok": false, "summary": {}} |
 | progress | {"ok": true, "summary": {"idle": 12}} |
 | design | {"ok": true, "summary": {}} |
-| it_review | {"ok": false, "summary": {}} |
+| it_review | {"ok": true, "summary": {}} |
 | security | {"ok": true, "summary": {}} |
 | qa | {"ok": true, "summary": {"keep": 17, "fix": 1}} |
 | jarvis | {"ok": true, "summary": {}} |
@@ -238,7 +238,7 @@
 | samples_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse5 | {"ok": true, "fix": null, "keep": null} |
+| ebook_pulse5 | {"ok": false, "fix": null, "keep": null} |
 | editor_pulse5 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse5 | {"ok": true, "fix": null, "keep": null} |
