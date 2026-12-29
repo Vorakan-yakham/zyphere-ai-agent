@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2026-12-28T21:13:24.036358Z
+เวลา: 2026-12-29T03:40:49.345440Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -39,7 +39,7 @@
 | solver | {"ok": true, "summary": {}} |
 | devices | {"ok": false, "summary": {}} |
 | knowledge | {"ok": true, "summary": {}} |
-| disciplines | {"ok": true, "summary": {"count": 0}} |
+| disciplines | {"ok": true, "summary": {"count": 6}} |
 | brain | {"ok": true, "summary": {"round": 1}} |
 | imagination | {"ok": true, "summary": {}} |
 | media | {"ok": true, "summary": {"status": "both"}} |
@@ -49,10 +49,10 @@
 | uiaudit | {"ok": true, "summary": {}} |
 | storetest | {"ok": false, "summary": {}} |
 | progress | {"ok": true, "summary": {"idle": 12}} |
-| design | {"ok": true, "summary": {}} |
-| it_review | {"ok": true, "summary": {}} |
+| design | {"ok": false, "summary": {}} |
+| it_review | {"ok": false, "summary": {}} |
 | security | {"ok": true, "summary": {}} |
-| qa | {"ok": true, "summary": {"keep": 17, "fix": 1}} |
+| qa | {"ok": true, "summary": {"keep": 14, "fix": 4}} |
 | jarvis | {"ok": true, "summary": {}} |
 | learner | {"ok": true, "summary": {"sources": 10}} |
 | radar | {"ok": false, "summary": {}} |
@@ -175,7 +175,7 @@
 | modernize_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | it_review_pulse3 | {"ok": true, "fix": null, "keep": null} |
 | next_pulse4 | {"ok": true, "fix": null, "keep": null} |
-| reasoning_pulse4 | {"ok": true, "fix": null, "keep": null} |
+| reasoning_pulse4 | {"ok": false, "fix": null, "keep": null} |
 | pagefix_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | outreach_pulse4 | {"ok": true, "fix": null, "keep": null} |
 | selfnudge_pulse4 | {"ok": true, "fix": null, "keep": null} |
@@ -238,7 +238,7 @@
 | samples_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse5 | {"ok": false, "fix": null, "keep": null} |
+| ebook_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | editor_pulse5 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse5 | {"ok": true, "fix": null, "keep": null} |
@@ -252,6 +252,6 @@
 | radar_pulse5 | {"ok": false, "error": "module 'tech_radar' has no attribute 'run'"} |
 | modernize_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | it_review_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| assembly | {"ok": true, "store": {"books": 46, "price_min": 20, "price_max": 50, "unique_prices": 7}, "covers": 46, "next_plan": ["qa", "offline", "compete", "sales", "book"], "note": "ทุกแผนกส่งงานแยกกัน → ประกอบเป็นร้าน+ปก+แผนชิ้ |
+| assembly | {"ok": true, "store": {"books": 46, "price_min": 20, "price_max": 50, "unique_prices": 7}, "covers": 46, "next_plan": ["sound", "qa", "offline", "compete", "sales"], "note": "ทุกแผนกส่งงานแยกกัน → ประกอบเป็นร้าน+ปก+แผนชิ |
 
 ถ้าฝ่ายไหนมี error ระบบจะเรียนรู้แล้วพยายามแก้ในรอบถัดไป
