@@ -1,11 +1,11 @@
 # พัฒนากราฟฟิกและวิดีโอคู่ขนาน
 
-brief: Zyphere สายลมสร้างสรรค์ · 2026-12-30 11:41
+brief: Zyphere สายลมสร้างสรรค์ · 2026-12-30 22:59
 
 | ทีม | ผลจริง | ตัวเลข |
 |---|---|---|
-| กราฟิก | /home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/photo_lab_1798630886.png | คมชัด 317.82 → 354.18 (+11.4%) |
-| วิดีโอ | /home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_fc165d0751/cinema.mp4 | มีเสียง+ซับ |
+| กราฟิก | /home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/photo_lab_1798671543.png | คมชัด 317.82 → 354.18 (+11.4%) |
+| วิดีโอ | /home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_c572b5c017/cinema.mp4 | มีเสียง+ซับ |
 
 ไฟล์ตัดต่อ (frame/overlay/SRT):
-{"video": "/media/cinema_cinema_fc165d0751_cinema.mp4", "srt": "/media/cinema_cinema_fc165d0751_subtitles.srt", "frame_01": "/media/cinema_cinema_fc165d0751_frame_01.png", "frame_02": "/media/cinema_cinema_fc165d0751_frame_02.png", "frame_03": "/media/cinema_cinema_fc165d0751_frame_03.png", "overlay_01": "/media/cinema_cinema_fc165d0751_overlay_01.png", "overlay_02": "/media/cinema_cinema_fc165d0751_overlay_02.png", "overlay_03": "/media/cinema_cinema_fc165d0751_overlay_03.png"}
+{"video": "/media/cinema_cinema_c572b5c017_cinema.mp4", "srt": "/media/cinema_cinema_c572b5c017_subtitles.srt", "frame_01": "/media/cinema_cinema_c572b5c017_frame_01.png", "frame_02": "/media/cinema_cinema_c572b5c017_frame_02.png", "frame_03": "/media/cinema_cinema_c572b5c017_frame_03.png", "overlay_01": "/media/cinema_cinema_c572b5c017_overlay_01.png", "overlay_02": "/media/cinema_cinema_c572b5c017_overlay_02.png", "overlay_03": "/media/cinema_cinema_c572b5c017_overlay_03.png"}

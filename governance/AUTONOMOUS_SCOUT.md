@@ -1,21 +1,21 @@
 # Autonomous Scout — ออกไปดูโลกเอง ไม่รอใครป้อน
 
-แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, arXiv, HackerNews, GitHub
+แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, HackerNews, GitHub
 
 ## สิ่งที่โลกำลังทำ (ตัวอย่างจริง)
 
-- Graphic communication
 - Swiss Style (design)
-- Peter Saville (graphic designer)
-- Typography
+- Graphic communication
 - Graphic design
+- Peter Saville (graphic designer)
+- Graphics
 - Visual Design Principles: An Empirical Study of Design Lore
 - The influence of the instruction of visual design principles on improving pre-service teachers’ visual literacy
 - Visual Design Principles for Usable Interfaces
 - Teaching Visual Design Principles for Computer Science Students
 - A blind spot in AI-powered logo makers: visual design principles
-- Long-Horizon Analog Design Bench: Benchmarking Agents on Hours-Long Analog and Mixed-Signal Circuit Design Tasks
-- A Generic Fundus Image Enhancement Network Boosted by Frequency Self-supervised Representation Learning
+- Ladybird is now available for Windows
+- How LLMs work, an intuitive and visual guide
 
 ## คำสั่งพัฒนาที่ระบบตั้งขึ้นเอง
 
