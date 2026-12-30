@@ -1,11 +1,10 @@
 # เครื่องยนต์ความรู้ — เรียนรู้เพิ่มทุก รอบ
 
-ก่อน: 2 หัวข้อ / 6 ข้อเท็จจริง
-หลัง: 51 หัวข้อ / 222 ข้อเท็จจริง
+ก่อน: 4 หัวข้อ / 9 ข้อเท็จจริง
+หลัง: 51 หัวข้อ / 228 ข้อเท็จจริง
 
 | หัวข้อที่เรียนรู้ใหม่ | แหล่ง | facts |
 |---|---|---|
-| วรรณยุกต์ไทย | OpenAlex | 3 |
 | การประสมคำ | OpenAlex | 3 |
 | โครงสร้างประโยค | OpenAlex | 3 |
 | ย่อหน้า | OpenAlex | 3 |
@@ -17,7 +16,7 @@
 | nonlocality | OpenAlex, arXiv | 6 |
 | teleportation | OpenAlex, arXiv | 6 |
 | qubit | OpenAlex, arXiv | 6 |
-| quantum gate | OpenAlex, arXiv | 6 |
+| quantum gate | OpenAlex, Wikidata, arXiv | 9 |
 | decoherence | OpenAlex, arXiv | 6 |
 | field quantization | OpenAlex, arXiv | 6 |
 | Feynman diagram | OpenAlex, arXiv | 6 |
@@ -30,6 +29,7 @@
 | laws of thermodynamics | OpenAlex | 3 |
 | Maxwell equations | OpenAlex | 3 |
 | fields | OpenAlex | 3 |
+| waves | OpenAlex | 3 |
 
 ความรู้ในสมอง Zyphere: 34 รายการ · รอบเติบโตที่ 1
 
