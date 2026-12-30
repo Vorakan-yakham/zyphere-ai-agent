@@ -1,11 +1,11 @@
 # Autonomous Scout — ออกไปดูโลกเอง ไม่รอใครป้อน
 
-แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, HackerNews, GitHub
+แหล่งที่เชื่อมสำเร็จ: Wikipedia, OpenAlex, arXiv, HackerNews, GitHub
 
 ## สิ่งที่โลกำลังทำ (ตัวอย่างจริง)
 
-- Swiss Style (design)
 - Graphic communication
+- Swiss Style (design)
 - Peter Saville (graphic designer)
 - Typography
 - Graphic design
@@ -14,8 +14,8 @@
 - Visual Design Principles for Usable Interfaces
 - Teaching Visual Design Principles for Computer Science Students
 - A blind spot in AI-powered logo makers: visual design principles
-- A 26-year-old glibc bug that gives you root without a password
-- Ask HN: Best short but information dense books?
+- Long-Horizon Analog Design Bench: Benchmarking Agents on Hours-Long Analog and Mixed-Signal Circuit Design Tasks
+- A Generic Fundus Image Enhancement Network Boosted by Frequency Self-supervised Representation Learning
 
 ## คำสั่งพัฒนาที่ระบบตั้งขึ้นเอง
 
