@@ -266,3 +266,12 @@ Zyphere now ships `nano_banana.py`, an env-driven adapter to the official REST e
 - Once configured, `/api/ask` image generation and editing, `/api/image/studio/generate`, and `/api/image/edit` automatically use Gemini Nano Banana. The UI adds a **🖼️ ตัดต่อภาพ (Nano Banana)** modal to upload an image, edit it by prompt, download, and continue editing statefully.
 - Honest labeling: responses report `engine=gemini_nano_banana`, `provider=Google Gemini API`, `synthid_watermark=true`, `in_house=false`. Without the key, the server truthfully reports it is unconfigured and falls back to clearly labeled in-house algorithmic design / real licensed photo search — never pretending to be diffusion or Photoshop.
 - Endpoints: `GET /api/nano-banana/status`, `POST /api/image/edit` (`prompt`, `image` as data URL / base64 / `/media/...` / http URL, `previous_interaction_id`, `aspect_ratio`, `image_size`, `background`, `layers`, `use_search`).
+
+## `zyphere <url>` command (v26.1)
+Type `zyphere https://...` in chat (e.g. `zyphere https://www.facebook.com/reel/4868626553407839`) to:
+1. Fetch **publicly available** page metadata (OG title/description/image via a bounded HTML parser — safe on large pages), decode HTML/Thai entities honestly.
+2. Build a reel-style short script from **only what was actually read**; report explicitly that Zyphere did not watch the video or hear its audio.
+3. Automatically start a real 24-second summary video job (`create_video_job`, news/reel style, Thai narration + real stock photo credits + MP4) and return `video_job_id` / `status_url` so the UI shows live progress and a download link.
+4. Append `แค่สรุป` or `summary only` to get text/script without starting a video job.
+
+Limitation: Facebook/Instagram/TikTok can block full media or login-wall content; in that case Zyphere reports exactly what metadata was available instead of inventing clip content. It never copies the source video or its audio.
