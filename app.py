@@ -8417,6 +8417,150 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                 except Exception:
                     pass
+            # Zyphere command: "zyphere <url> [instruction]" — fetch public source and build a reel-style brief.
+            try:
+                _cmd = re.match(r'^\s*zyphere\s+(https?://\S+)(?:\s+([\s\S]+))?$', str(last_text or ''), re.I)
+            except Exception:
+                _cmd = None
+            if _cmd:
+                import html as _html
+                _cmd_url = str(_cmd.group(1) or '').strip()
+                _cmd_note = str(_cmd.group(2) or '').strip()
+                def _dec_ent(_t):
+                    _t = _html.unescape(str(_t or ''))
+                    _t = re.sub(r'&#x([0-9a-fA-F]+);',
+                                lambda m: chr(int(m.group(1), 16)) if int(m.group(1), 16) < 0x110000 else m.group(0), _t)
+                    _t = re.sub(r'&#(\d+);',
+                                lambda m: chr(int(m.group(1))) if int(m.group(1)) < 0x110000 else m.group(0), _t)
+                    return re.sub(r'\s+', ' ', _t).strip()
+                _meta = {"url": _cmd_url, "title": "", "description": "", "image": "", "site": ""}
+                _fetch_err = ""
+                def _meta_map(_html_text):
+                    """Parse <meta> tags into a dict (safe on large pages, no regex backtracking)."""
+                    from html.parser import HTMLParser
+                    class _MP(HTMLParser):
+                        def __init__(self):
+                            super().__init__(convert_charrefs=True)
+                            self.m = {}
+                        def handle_starttag(self, tag, attrs):
+                            if tag.lower() != "meta":
+                                return
+                            a = {str(k).lower(): str(v or "") for k, v in attrs if k}
+                            key = (a.get("property") or a.get("name") or "").strip().lower()
+                            val = (a.get("content") or "").strip()
+                            if key and val and key not in self.m:
+                                self.m[key] = val
+                    _p = _MP()
+                    try:
+                        _p.feed(_html_text)
+                        _p.close()
+                    except Exception:
+                        pass
+                    return _p.m
+                try:
+                    _rh = requests.get(_cmd_url, headers={"User-Agent": "Mozilla/5.0 (compatible; Zyphere/1.0)",
+                                                          "Accept-Language": "th,en;q=0.9"},
+                                       timeout=(8, 15), allow_redirects=True, stream=True)
+                    _chunks = []
+                    _total = 0
+                    if _rh.ok:
+                        for _part in _rh.iter_content(65536):
+                            if not _part:
+                                continue
+                            _total += len(_part)
+                            _chunks.append(_part)
+                            if _total >= 2 * 1024 * 1024:
+                                break
+                    _rh.close()
+                    _rht = b"".join(_chunks).decode("utf-8", errors="ignore") if _chunks else ""
+                    _mmap = _meta_map(_rht)
+                    for _prop, _key in (("og:title", "title"), ("og:description", "description"),
+                                        ("og:image", "image"), ("og:site_name", "site"),
+                                        ("description", "description")):
+                        if not _meta[_key] and _mmap.get(_prop):
+                            _meta[_key] = _dec_ent(_mmap[_prop])[:1200]
+                    if not _meta["title"]:
+                        _ti = _rht.lower().find("<title")
+                        if _ti >= 0:
+                            _te = _rht.find(">", _ti)
+                            _tend = _rht.lower().find("</title>", _te + 1) if _te >= 0 else -1
+                            if _te >= 0 and _tend > _te:
+                                _meta["title"] = _dec_ent(_rht[_te + 1:_tend])[:300]
+                except Exception as _fe:
+                    _fetch_err = _clip(str(_fe), 120)
+                _title = _meta["title"] or "(ไม่พบชื่อจากหน้าเว็บ)"
+                _desc = _meta["description"] or ""
+                _hook = _title[:117] + "..." if len(_title) > 120 else (_title or _desc[:120])
+                _points = [pt.strip(" -•\n\t") for pt in re.split(r'[\n\.!?]|⭐️|🔥|✅', _desc)
+                           if len(pt.strip()) > 12][:4]
+                _script_lines = ["Hook (0-2 วิ): " + _clip(_hook or "เรื่องนี้น่าสนใจมาก", 140)]
+                for _i, _pt in enumerate(_points[:3], 1):
+                    _script_lines.append(f"ช่วงที่ {_i}: {_clip(_pt, 180)}")
+                if not _points:
+                    _script_lines.append("ช่วงที่ 1: สรุปใจความสำคัญจากลิงก์ที่ผู้ใช้ส่งมา")
+                    _script_lines.append("ช่วงที่ 2: บอกผลกระทบ/ประโยชน์ที่คนดูเอาไปใช้ได้จริง")
+                _script_lines.append("ปิดคลิป: ชวนดูต้นทาง/ติดตามต่อ พร้อมระบุเครดิตแหล่งที่มา")
+                _cmd_msg = (
+                    "รับคำสั่ง Zyphere แล้วครับ (วิเคราะห์ลิงก์ + ทำสคริปต์สั้นแบบคลิป)\n\n"
+                    f"- แหล่งที่มา: {_cmd_url}\n"
+                    f"- หัวข้อที่อ่านได้: {_clip(_title, 260)}\n"
+                    + (f"- รายละเอียด (OG metadata): {_clip(_desc, 700)}\n" if _desc
+                       else "- รายละเอียด: อ่าน metadata จากหน้าเว็บไม่ได้เต็มที่ (แพลตฟอร์มอาจบล็อก)\n")
+                    + (f"- หมายเหตุผู้ใช้: {_clip(_cmd_note, 220)}\n" if _cmd_note else "")
+                    + (f"- ข้อจำกัดการดึงข้อมูล: {_fetch_err}\n" if _fetch_err else "")
+                    + "\nสคริปต์สั้น (สไตล์คลิปเล่าเรื่อง 15-45 วิ) — สร้างจากข้อมูลที่อ่านได้จริง:\n"
+                    + "\n".join("- " + ln for ln in _script_lines)
+                    + "\n\nตามตรง: ผมอ่านได้จาก metadata/OG ของหน้าเว็บเท่าที่เข้าถึงได้ "
+                      "ไม่ได้ดูวิดีโอจริงหรือได้ยินเสียงในคลิป ถ้าต้องการให้แม่นขึ้นส่งข้อความ/สรุปจากคลิปมาเพิ่ม "
+                      "หรือให้ผมสร้างวิดีโอสรุปจากสคริปต์นี้ต่อได้ครับ"
+                )
+                # Automatically render a reel-style summary video from verified public metadata.
+                _job = None
+                _job_err = ""
+                _no_video = bool(re.search(r"(แค่สรุป|ไม่ทำคลิป|ไม่สร้างคลิป|ข้อความอย่างเดียว|summary only|no video)", _cmd_note, re.I))
+                if not _no_video and _title and not _title.startswith("("):
+                    try:
+                        _short_t = re.sub(r"\s*#\S+", "", _title).split(". เนื้อหานี้")[0].strip()[:110] or "สรุปจากลิงก์"
+                        _scenes = []
+                        _pts = [pt.strip(" -•\n\t") for pt in re.split(r'[\n\.!?]|⭐️|🔥|✅', _desc)
+                                if len(pt.strip()) > 12 and "ไม่ใช่ผู้ประกอบการ" not in pt][:3]
+                        _scenes.append({"title": "ประเด็นจากคลิปต้นทาง",
+                                        "text": _clip(_short_t, 170),
+                                        "query": "technology artificial intelligence news studio"})
+                        for _pt in _pts[:2]:
+                            _scenes.append({"title": _clip(_pt[:48], 48),
+                                            "text": _clip(_pt, 170),
+                                            "query": "technology laptop screen data chart"})
+                        if _desc and "ไม่ใช่ผู้ประกอบการ" in _desc:
+                            _scenes.append({"title": "หมายเหตุจากต้นทาง",
+                                            "text": "เนื้อหานี้จัดทำโดยบริษัท บิทคับ แล็บส์ ซึ่งไม่ใช่ผู้ประกอบการภายใต้การกำกับดูแลของสำนักงาน กลต.",
+                                            "query": "financial disclaimer document"})
+                        _vscript = {"title": _short_t, "scenes": _scenes[:4]}
+                        _job = create_video_job({"topic": _short_t, "lang": _detect_lang(_short_t),
+                                                 "seconds": 24, "quality": "hd", "style": "clean",
+                                                 "script": _vscript})
+                    except Exception as _je:
+                        _job_err = _clip(str(_je), 140)
+                if _job:
+                    _jid = str(_job.get("id") or "")
+                    _cmd_msg += (
+                        f"\n\n🎬 เริ่มสร้างคลิปสรุปแบบเดียวกันแล้วครับ (job {_jid}) — "
+                        "หน้าแชทจะแสดงความคืบหน้าสดและลิงก์ดาวน์โหลด MP4 "
+                        "(สร้างจากข้อมูลสาธารณะที่อ่านได้จริง ไม่ได้ก็อปปี้วิดีโอต้นฉบับ)"
+                    )
+                elif _job_err:
+                    _cmd_msg += "\n\nหมายเหตุ: เริ่มงานวิดีโอไม่ได้ (" + _job_err + ")"
+
+                self._send_json(200, {"ok": True, "text": _cmd_msg,
+                                      "command": "zyphere_link_brief",
+                                      "source": _meta,
+                                      "script": _script_lines,
+                                      "video_job": _job,
+                                      "video_job_id": str((_job or {}).get("id") or ""),
+                                      "status_url": ("/api/video/status?id=" + str(_job["id"])) if _job else "",
+                                      "status": {"version": 26, "routed": "zyphere_command"}})
+                return
+
             # Direct video request: start a real render job immediately with visible status.
             try:
                 _vq = str(last_text or "")
