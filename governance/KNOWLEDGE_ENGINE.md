@@ -1,10 +1,12 @@
 # เครื่องยนต์ความรู้ — เรียนรู้เพิ่มทุก รอบ
 
-ก่อน: 4 หัวข้อ / 12 ข้อเท็จจริง
-หลัง: 51 หัวข้อ / 222 ข้อเท็จจริง
+ก่อน: 3 หัวข้อ / 6 ข้อเท็จจริง
+หลัง: 51 หัวข้อ / 228 ข้อเท็จจริง
 
 | หัวข้อที่เรียนรู้ใหม่ | แหล่ง | facts |
 |---|---|---|
+| วรรณยุกต์ไทย | OpenAlex, Wikidata, Wikipedia | 5 |
+| การประสมคำ | OpenAlex | 3 |
 | โครงสร้างประโยค | OpenAlex | 3 |
 | ย่อหน้า | OpenAlex | 3 |
 | บทความ | OpenAlex | 3 |
@@ -28,8 +30,6 @@
 | laws of thermodynamics | OpenAlex | 3 |
 | Maxwell equations | OpenAlex | 3 |
 | fields | OpenAlex | 3 |
-| waves | OpenAlex | 3 |
-| refraction | OpenAlex | 3 |
 
 ความรู้ในสมอง Zyphere: 33 รายการ · รอบเติบโตที่ 1
 
