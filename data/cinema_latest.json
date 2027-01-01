@@ -1,47 +1,47 @@
 {
   "ok": true,
-  "job": "cinema_9b0301a8cd",
-  "video": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/cinema.mp4",
+  "job": "cinema_dee076fda3",
+  "video": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/cinema.mp4",
   "frames": [
-    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/frame_01.png",
-    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/frame_02.png",
-    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/frame_03.png"
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/frame_01.png",
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/frame_02.png",
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/frame_03.png"
   ],
   "overlays": [
-    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/overlay_01.png",
-    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/overlay_02.png",
-    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/overlay_03.png"
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/overlay_01.png",
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/overlay_02.png",
+    "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/overlay_03.png"
   ],
-  "srt": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/subtitles.srt",
-  "music": "/media/song_calm_1798759893.mp3",
-  "manifest": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_9b0301a8cd/manifest.json",
+  "srt": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/subtitles.srt",
+  "music": "/media/song_calm_1798785974.mp3",
+  "manifest": "/home/runner/work/zyphere-ai-agent/zyphere-ai-agent/media/cinema_dee076fda3/manifest.json",
   "urls": {
-    "video": "/media/cinema_cinema_9b0301a8cd_cinema.mp4",
-    "srt": "/media/cinema_cinema_9b0301a8cd_subtitles.srt",
-    "frame_01": "/media/cinema_cinema_9b0301a8cd_frame_01.png",
-    "frame_02": "/media/cinema_cinema_9b0301a8cd_frame_02.png",
-    "frame_03": "/media/cinema_cinema_9b0301a8cd_frame_03.png",
-    "overlay_01": "/media/cinema_cinema_9b0301a8cd_overlay_01.png",
-    "overlay_02": "/media/cinema_cinema_9b0301a8cd_overlay_02.png",
-    "overlay_03": "/media/cinema_cinema_9b0301a8cd_overlay_03.png"
+    "video": "/media/cinema_cinema_dee076fda3_cinema.mp4",
+    "srt": "/media/cinema_cinema_dee076fda3_subtitles.srt",
+    "frame_01": "/media/cinema_cinema_dee076fda3_frame_01.png",
+    "frame_02": "/media/cinema_cinema_dee076fda3_frame_02.png",
+    "frame_03": "/media/cinema_cinema_dee076fda3_frame_03.png",
+    "overlay_01": "/media/cinema_cinema_dee076fda3_overlay_01.png",
+    "overlay_02": "/media/cinema_cinema_dee076fda3_overlay_02.png",
+    "overlay_03": "/media/cinema_cinema_dee076fda3_overlay_03.png"
   },
   "coverage": {
     "1": {
-      "font": "<_io.BytesIO object at 0x7eff78b1e840>",
+      "font": "<_io.BytesIO object at 0x7f7367546930>",
       "coverage": {
         "ok": true,
         "missing": []
       }
     },
     "2": {
-      "font": "<_io.BytesIO object at 0x7eff75767fb0>",
+      "font": "<_io.BytesIO object at 0x7f7364733fb0>",
       "coverage": {
         "ok": true,
         "missing": []
       }
     },
     "3": {
-      "font": "<_io.BytesIO object at 0x7eff75798540>",
+      "font": "<_io.BytesIO object at 0x7f736474cd60>",
       "coverage": {
         "ok": true,
         "missing": []
