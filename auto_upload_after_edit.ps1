@@ -27,6 +27,7 @@ param(
     "real_photo.py",
     "nano_banana.py",
   "world_learning.py",
+  "zy_brain.py",
     "index.html",
     "EVAL_HARNESS.md",
     "auto_upload_after_edit.ps1",
