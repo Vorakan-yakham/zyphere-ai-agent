@@ -8999,23 +8999,47 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     from local_brain import LocalBrain as _LB
                     _lbp = os.path.join(DATA_DIR, "brain.json")
-                    if os.path.exists(_lbp):
-                        _local_ans = str(_LB(_lbp).ask(last_text) or "").strip()
+                    _lb = _LB(_lbp)
+                    # self-learn from web evidence into local brain
+                    try:
+                        if web_evidence and isinstance(web_evidence, dict) and web_evidence.get("results"):
+                            _lb.learn_from_web(last_text, web_evidence)
+                    except Exception:
+                        pass
+                    _local_ans = str(_lb.ask(last_text, web_evidence=web_evidence) or "").strip()
                 except Exception:
                     _local_ans = ""
                 _no_keys = ("no ai key" in _err.lower()) or ("no provider key" in _err.lower()) or ("no api keys" in _err.lower())
+                # If we have real web evidence, answer extractively (no LLM needed).
+                _web_fb = ""
+                try:
+                    if web_evidence and isinstance(web_evidence, dict) and web_evidence.get("results"):
+                        _wq = _clip(web_evidence.get("query") or web_evidence.get("source") or last_text, 180)
+                        _wlines = [f"ตอบจากหลักฐานเว็บที่ดึงมาได้จริง (ยังไม่มี LLM สรุปภาษา จึงสรุปแบบอ้างอิงแหล่ง):\n",
+                                   f"- คำค้น: {_wq}"]
+                        for i, _it in enumerate((web_evidence.get("results") or [])[:5], 1):
+                            _tt = _clip(_it.get("title") or "source", 140)
+                            _sn = _clip(_it.get("snippet") or _it.get("text") or "", 260)
+                            _uu = _clip(_it.get("url") or _it.get("link") or "", 300)
+                            _wlines.append(f"{i}. {_tt}\n   - {_sn}\n   - ที่มา: {_uu}")
+                        _wlines.append("\nหมายเหตุ: ข้อความนี้อิงจาก snippet/แหล่งที่ดึงได้จริง ไม่ใช่การเดา และยังไม่ได้ผ่านโมเดลภาษาสรุปอัตโนมัติ")
+                        _web_fb = "\n".join(_wlines)
+                except Exception:
+                    _web_fb = ""
                 if _local_ans and len(_local_ans) > 20 and "ขออภัย" not in _local_ans:
                     _fb = _local_ans
+                elif _web_fb:
+                    _fb = _web_fb
                 elif _no_keys:
                     _fb = (
-                        "ตอนนี้ผมตอบแชทแบบเต็มสมองไม่ได้ เพราะยังไม่ได้ตั้งค่าโมเดลภาษา (LLM) ใน Environment ของระบบนี้ครับ\n\n"
-                        "สิ่งที่ต้องตั้ง (เลือกอย่างน้อย 1 อย่าง) ใน Render Dashboard → Environment แล้วกด Manual Deploy + Clear build cache:\n"
-                        "- `GROQ_API_KEY` (แนะนำ เริ่มเร็ว) หรือ `OPENROUTER_API_KEY` หรือ `GEMINI_API_KEY`\n"
-                        "- หรือ `OLLAMA_URL` + `OLLAMA_MODEL` ถ้ามีโมเดล local/private\n\n"
-                        "สิ่งที่ทำได้ทันทีแม้ยังไม่ตั้งคีย์:\n"
-                        "- `zyphere <ลิงก์ YouTube/Facebook>` = ดึงข้อมูลสาธารณะ + ทำสคริปต์/สรุป + สร้างคลิปสรุป\n"
-                        "- สร้างภาพ/การ์ตูน/วิดีโอจากคำสั่งที่รองรับ, ดูสถานะงานที่ `/api/health` `/api/status`\n\n"
-                        "ผมบอกตรง ๆ ตามสถานะจริง: ไม่มีคีย์โมเดล = ไม่มีสมองภาษาภายนอกให้คุยอิสระได้ แต่ระบบคำสั่งที่เขียนไว้ยังทำงานได้"
+                        "ตอนนี้ยังไม่มีโมเดลภาษา (LLM) ต่ออยู่ ระบบจึงใช้ 'สมองในเครื่อง' ของ Zyphere ที่ผมพัฒนาให้เรียนรู้เองจากข้อมูล/หลักฐานที่มีอยู่\n\n"
+                        "สิ่งที่ทำได้ตอนนี้โดยไม่พึ่งโมเดลภายนอก:\n"
+                        "- `zyphere <ลิงก์ YouTube/Facebook>` = ดึงข้อมูลสาธารณะจริง + ทำสคริปต์/สรุป + สร้างคลิปสรุป\n"
+                        "- ตอบจากความจำ/กฎ/หลักฐานเว็บที่ระบบดึงมาได้ (แบบ symbolic/retrieval, ไม่ใช่ LLM)\n"
+                        "- เรียนรู้จากบทสนทนา/หลักฐานที่เจอ แล้วเก็บลงความจำในเครื่อง (`data/brain.json`, `data/self_brain/*`)\n\n"
+                        "ตามตรง (สำคัญ): สมองนี้ 'สร้างเองในโปรเจกต์' ได้จริง แต่ยังไม่ใช่ LLM ที่เทรนจากศูนย์เหมือนโมเดลใหญ่ ดังนั้นการคุยอิสระจะยังไม่เท่าโมเดลภาษา\n"
+                        "ถ้าต้องการสมองภาษาเก่งแบบ local โดยไม่พึ่งผู้ให้บริการภายนอก: รัน Ollama บนเครื่องที่เปิดตลอด แล้วตั้ง `OLLAMA_URL` + `OLLAMA_MODEL` (ระบบรองรับอยู่แล้ว)\n"
+                        "ถ้าจะใช้ผู้ให้บริการภายนอก: ตั้ง `GROQ_API_KEY`/`OPENROUTER_API_KEY`/`GEMINI_API_KEY` แล้ว redeploy"
                     )
                 else:
                     _fb = (
