@@ -162,7 +162,8 @@ class WorldLearner:
             # knowledge store
             try:
                 if callable(self.knowledge_add_fn):
-                    self.knowledge_add_fn({"topic":title,"summary":snip,"source":src,"url":url,"t":_now(),"kind":"world_learning","title":title})
+                    cat = "research_science" if src=="openalex" else ("world_news" if src.startswith("rss_") or "wikipedia" in src else "ai_technology")
+                    self.knowledge_add_fn({"topic":title,"summary":snip,"source":src,"url":url,"t":_now(),"kind":"world_learning","category":cat,"evidence":[{"title":title,"url":url,"source":src,"snippet":snip[:280]}]})
                 elif self.knowledge and hasattr(self.knowledge,'remember'):
                     self.knowledge.remember(kind='world_learning', title=title, content=snip, source=url or src, meta={'source':src,'url':url,'t':_now()})
                 elif self.knowledge and hasattr(self.knowledge,'add'):
