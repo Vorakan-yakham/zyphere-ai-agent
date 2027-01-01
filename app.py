@@ -393,6 +393,22 @@ try:
     TECH_RADAR = TechRadar(BASE_DIR, knowledge=locals().get("EXT_KNOWLEDGE"), self_brain=locals().get("SELF_BRAIN"))
 except Exception:
     TECH_RADAR = None
+
+try:
+    from world_learning import WorldLearner
+    WORLD_LEARN = WorldLearner(
+        BASE_DIR,
+        brain=locals().get("BRAIN"),
+        self_brain=locals().get("SELF_BRAIN"),
+        knowledge=globals().get("EXT_KNOWLEDGE") or None,
+        ext_knowledge=locals().get("EXT_KNOWLEDGE"),
+        tech_radar=locals().get("TECH_RADAR"),
+        eval_harness=locals().get("EVAL_HARNESS"),
+        knowledge_add_fn=add_knowledge,
+    )
+except Exception:
+    WORLD_LEARN = None
+
 try:
     from intent import IntentRouter
     INTENT = IntentRouter()
@@ -5140,6 +5156,20 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
             return
+        if u.path in ("/api/world-learn/run", "/api/world_learning/run"):
+            if not ('WORLD_LEARN' in globals() and WORLD_LEARN):
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            try:
+                limit = int(body.get("limit") or 10)
+            except Exception:
+                limit = 10
+            try:
+                res = WORLD_LEARN.run_once(limit=limit)
+                self._send_json(200, res)
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
+            return
         if u.path in ("/api/tech-radar/run", "/api/tech_radar/run"):
             if not TECH_RADAR:
                 self._send_json(503, {"ok": False, "error": "unavailable"})
@@ -6060,6 +6090,12 @@ class Handler(SimpleHTTPRequestHandler):
                 limit = 50
             self._send_json(200, SELF_BRAIN.list_agent_messages(box, limit) if SELF_BRAIN else {"ok": False, "error": "unavailable"})
             return
+        if u.path == "/api/world-learn/status":
+            if not ('WORLD_LEARN' in globals() and WORLD_LEARN):
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            self._send_json(200, WORLD_LEARN.status())
+            return
         if u.path == "/api/tech-radar/status":
             self._send_json(200, TECH_RADAR.status() if TECH_RADAR else {"ok": False, "error": "unavailable"})
             return
@@ -6463,6 +6499,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False},
                 "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False},
                 "autonomous": {"enabled": bool(AUTO_MIND and AUTO_MIND.enabled)} if AUTO_MIND else {"enabled": False},
+            "world_learning": WORLD_LEARN.status() if ('WORLD_LEARN' in globals() and WORLD_LEARN) else {"ok": False, "enabled": False},
             })
             return
         return super().do_GET()
@@ -9174,6 +9211,12 @@ def main():
             print("autonomous_thinking=" + str(started.get("started") or started.get("already_running") or False), flush=True)
     except Exception as e:
         print("autonomous_thinking_error=" + _clip(str(e), 160), flush=True)
+    try:
+        if 'WORLD_LEARN' in globals() and WORLD_LEARN and getattr(WORLD_LEARN, 'enabled', False):
+            wl = WORLD_LEARN.start()
+            print("world_learning=" + str(wl.get("started") or wl.get("already") or False), flush=True)
+    except Exception as e:
+        print("world_learning_error=" + _clip(str(e), 160), flush=True)
     try:
         if IMPROVE_CFG.get("enabled") and _env_bool("ZYPHER_SELF_IMPROVE", False):
             threading.Thread(target=self_improve_scheduler, daemon=True,
