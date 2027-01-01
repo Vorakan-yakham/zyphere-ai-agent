@@ -8989,13 +8989,43 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 res = {"ok": False, "error": _clip(str(e), 200)}
             if not res.get("ok"):
+                _err = str(res.get("error") or "no AI keys configured")
                 try:
                     if BRAIN:
-                        BRAIN.log_gap("ensemble ask failed: " + str(res.get("error"))[:120], "api_ask")
+                        BRAIN.log_gap("ensemble ask failed: " + _err[:120], "api_ask")
                 except Exception:
                     pass
-                self._send_json(502 if "no AI keys" not in str(res.get("error")) else 503,
-                                {"ok": False, "error": res.get("error") or "no AI keys configured"})
+                _local_ans = ""
+                try:
+                    from local_brain import LocalBrain as _LB
+                    _lbp = os.path.join(DATA_DIR, "brain.json")
+                    if os.path.exists(_lbp):
+                        _local_ans = str(_LB(_lbp).ask(last_text) or "").strip()
+                except Exception:
+                    _local_ans = ""
+                _no_keys = ("no ai key" in _err.lower()) or ("no provider key" in _err.lower()) or ("no api keys" in _err.lower())
+                if _local_ans and len(_local_ans) > 20 and "ขออภัย" not in _local_ans:
+                    _fb = _local_ans
+                elif _no_keys:
+                    _fb = (
+                        "ตอนนี้ผมตอบแชทแบบเต็มสมองไม่ได้ เพราะยังไม่ได้ตั้งค่าโมเดลภาษา (LLM) ใน Environment ของระบบนี้ครับ\n\n"
+                        "สิ่งที่ต้องตั้ง (เลือกอย่างน้อย 1 อย่าง) ใน Render Dashboard → Environment แล้วกด Manual Deploy + Clear build cache:\n"
+                        "- `GROQ_API_KEY` (แนะนำ เริ่มเร็ว) หรือ `OPENROUTER_API_KEY` หรือ `GEMINI_API_KEY`\n"
+                        "- หรือ `OLLAMA_URL` + `OLLAMA_MODEL` ถ้ามีโมเดล local/private\n\n"
+                        "สิ่งที่ทำได้ทันทีแม้ยังไม่ตั้งคีย์:\n"
+                        "- `zyphere <ลิงก์ YouTube/Facebook>` = ดึงข้อมูลสาธารณะ + ทำสคริปต์/สรุป + สร้างคลิปสรุป\n"
+                        "- สร้างภาพ/การ์ตูน/วิดีโอจากคำสั่งที่รองรับ, ดูสถานะงานที่ `/api/health` `/api/status`\n\n"
+                        "ผมบอกตรง ๆ ตามสถานะจริง: ไม่มีคีย์โมเดล = ไม่มีสมองภาษาภายนอกให้คุยอิสระได้ แต่ระบบคำสั่งที่เขียนไว้ยังทำงานได้"
+                    )
+                else:
+                    _fb = (
+                        "ตอนนี้เรียกโมเดลภายนอกไม่สำเร็จชั่วคราว (" + _clip(_err, 160) + ")\n\n"
+                        "ลองใหม่ได้อีกครั้ง หรือเช็กคีย์/โควตา/ชื่อโมเดลใน Environment (GROQ_API_KEY / OPENROUTER_API_KEY / GEMINI_API_KEY / OLLAMA_URL) "
+                        "แล้ว redeploy ถ้าเพิ่งแก้ค่า"
+                    )
+                self._send_json(200, {"ok": True, "text": _fb,
+                                      "fallback": "local_brain" if (_local_ans and len(_local_ans) > 20 and "ขออภัย" not in _local_ans) else "setup_guidance",
+                                      "status": {"version": 26, "llm_error": _clip(_err, 160), "llm_configured": not _no_keys}})
                 return
             answer_text = res.get("text", "")
             # Attach real evidence metadata (never fake sources)
