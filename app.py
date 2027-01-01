@@ -1822,6 +1822,8 @@ def add_knowledge(entry):
     entry["status"] = status
     entry["summary"] = _clip(entry.get("summary") or "", 2400)
     entry["source"] = _clip(entry.get("source") or "manual", 120)
+    entry["url"] = _clip(entry.get("url") or "", 500)
+    entry["category"] = _knowledge_category(entry)
     with KNOW_LOCK:
         data = load_knowledge()
         items = data.get("items") or []
