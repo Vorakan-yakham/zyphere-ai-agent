@@ -8565,7 +8565,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _u = (_um.group(1).rstrip('.,)') if _um else '')
                     _is_media_url = bool(re.search(r'(youtube\.com/|youtu\.be/|facebook\.com/(reel|share|watch|video)|instagram\.com/|tiktok\.com/|x\.com/|twitter\.com/)', _u, re.I))
                     _bare = bool(_u) and (len(_lt) <= len(_u) + 6)
-                    _asks = bool(re.search(r'(สรุป|ดูคลิป|ดูวิดีโอ|ดูวีดีโอ|ดูให้|วิเคราะห์|เล่า|เกี่ยวกับอะไร|มีอะไร|รีวิว|summarize|summary|what is this|watch)', _lt, re.I))
+                    _asks = bool(re.search(r'(สรุป|ดูคลิป|ดูวิดีโอ|ดูวีดีโอ|ดูให้|วิเคราะห์|เล่า|เกี่ยวกับอะไร|มีอะไร|รีวิว|เพลง|ฟัง|คลิปนี้|วิดีโอนี้|เพลงนี้|mood|อารมณ์|ความหมาย|จังหวะ|summarize|summary|what is this|watch|listen|song)', _lt, re.I))
                     if _u and (_bare or (_is_media_url and _asks) or (_is_media_url and len(_lt) < 220)):
                         _cmd = re.match(r'^(https?://\S+)(?:\s+([\s\S]+))?$', (_u + (' ' + _lt.replace(_u, '').strip() if not _bare else '')).strip(), re.I)
                         if not _cmd:
@@ -8689,27 +8689,44 @@ class Handler(SimpleHTTPRequestHandler):
                     _script_lines.append("ช่วงที่ 1: สรุปใจความสำคัญจากลิงก์ที่ผู้ใช้ส่งมา")
                     _script_lines.append("ช่วงที่ 2: บอกผลกระทบ/ประโยชน์ที่คนดูเอาไปใช้ได้จริง")
                 _script_lines.append("ปิดคลิป: ชวนดูต้นทาง/ติดตามต่อ พร้อมระบุเครดิตแหล่งที่มา")
+                _is_music = bool(re.search(r"(เพลง|music|song|mv|official video|lyric|lyrics|audio|cover|live session)", (_title + " " + _desc + " " + _cmd_note), re.I))
+                _analysis_lines = []
+                _mood_hints = []
+                _td = (_title + " " + _desc).lower()
+                for _kw, _label in [("sad|เศร้า|อกหัก|cry|broken|lonely|เหงา","เศร้า/เหงา/อกหัก"),("love|รัก|romantic|หวาน","รัก/โรแมนติก"),("chill|lofi|relax|sleep|calm|สบาย","ชิล/ผ่อนคลาย"),("rock|metal|rap|hip hop|trap","เข้ม/มัน/พลังสูง"),("happy|joy|สนุก|สดใส","สดใส/สนุก"),("motivat|สู้|ฮึด|inspir","ให้กำลังใจ")]:
+                    if re.search(_kw, _td, re.I):
+                        _mood_hints.append(_label)
+                if _is_music:
+                    _analysis_lines.append("- ประเภทที่เดาได้จากข้อมูล: คอนเทนต์เพลง/MV (เดาจากชื่อ/คำอธิบาย ไม่ใช่การฟังเสียงจริง)")
+                if _mood_hints:
+                    _analysis_lines.append("- คำใบ้อารมณ์จากชื่อ/คำอธิบาย (ไม่ใช่การฟัง): " + ", ".join(_mood_hints[:4]))
+                if _desc:
+                    _analysis_lines.append(f"- สิ่งที่บอกได้จากคำอธิบาย: {_clip(_desc, 280)}")
+                if _meta.get("duration"):
+                    _analysis_lines.append(f"- ความยาว: {_meta.get('duration')} (ใช้ช่วยคาดโครงสร้างคลิป/เพลงได้คร่าว ๆ แต่ไม่รู้จังหวะ/คีย์จริง)")
+                if not _analysis_lines:
+                    _analysis_lines.append("- ยังวิเคราะห์อารมณ์/ความหมาย/จังหวะจากเสียงจริงไม่ได้ เพราะไม่มี transcript/เนื้อเพลง/ไฟล์เสียง")
                 _cmd_msg = (
-                    "รับคำสั่ง Zyphere แล้วครับ (วิเคราะห์ลิงก์ + ทำสคริปต์สั้นแบบคลิป)\n\n"
+                    "รับลิงก์แล้วครับ ผมดึงข้อมูลที่อ่านได้จริงจากหน้าเว็บมาให้ (ไม่ได้เดาและไม่ได้ดู/ฟังวิดีโอจริง)\n\n"
                     f"- แหล่งที่มา: {_cmd_url}\n"
                     f"- หัวข้อที่อ่านได้: {_clip(_title, 260)}\n"
                     + (f"- ช่อง/ผู้สร้าง: {_clip(_meta.get('author') or _meta.get('site') or '', 180)}\n" if (_meta.get('author') or _meta.get('site')) else "")
                     + (f"- ความยาววิดีโอ: {_meta.get('duration')}\n" if _meta.get('duration') else "")
                     + (f"- ยอดวิว (metadata): {_meta.get('views')}\n" if _meta.get('views') else "")
-                    + (f"- รายละเอียด (OG metadata): {_clip(_desc, 700)}\n" if _desc
-                       else "- รายละเอียด: อ่าน metadata จากหน้าเว็บไม่ได้เต็มที่ (แพลตฟอร์มอาจบล็อก)\n")
+                    + (f"- รายละเอียดที่อ่านได้: {_clip(_desc, 900)}\n" if _desc
+                       else "- รายละเอียด: อ่าน metadata/คำอธิบายจากหน้าเว็บไม่ได้ (แพลตฟอร์มอาจบล็อก)\n")
                     + (f"- หมายเหตุผู้ใช้: {_clip(_cmd_note, 220)}\n" if _cmd_note else "")
                     + (f"- ข้อจำกัดการดึงข้อมูล: {_fetch_err}\n" if _fetch_err else "")
-                    + "\nสคริปต์สั้น (สไตล์คลิปเล่าเรื่อง 15-45 วิ) — สร้างจากข้อมูลที่อ่านได้จริง:\n"
+                    + "\nวิเคราะห์จากข้อมูลที่มี (ตามจริง):\n"
+                    + "\n".join(_analysis_lines)
+                    + "\n\nสคริปต์สั้น (15-45 วิ) — สร้างจากข้อมูลที่อ่านได้จริง:\n"
                     + "\n".join("- " + ln for ln in _script_lines)
-                    + "\n\nตามตรง: ผมอ่านได้จาก metadata/oEmbed/คำอธิบายสาธารณะของหน้าเว็บเท่าที่เข้าถึงได้ "
-                      "ไม่ได้ดูวิดีโอจริงหรือได้ยินเสียงในคลิป ถ้าต้องการสรุปช่วงเวลาหนึ่งแบบแม่น (เช่น นาที 11:35) "
-                      "ให้ส่งข้อความถอดเสียง/สรุปช่วงนั้นมา หรือแนบไฟล์เสียง/วิดีโอมาให้ถอดได้ครับ"
+                    + "\n\nถ้าจะให้วิเคราะห์เพลงให้ลึก (อารมณ์/ความหมาย/จังหวะ/เนื้อหา) ส่งได้เลย: ชื่อเพลง+ศิลปิน, เนื้อเพลง, หรือช่วงเวลา (เช่น 11:35) พร้อมข้อความช่วงนั้น/ไฟล์เสียง — ผมจะวิเคราะห์จากข้อมูลนั้นทันที"
                 )
                 # Automatically render a reel-style summary video from verified public metadata.
                 _job = None
                 _job_err = ""
-                _no_video = bool(re.search(r"(แค่สรุป|ไม่ทำคลิป|ไม่สร้างคลิป|ข้อความอย่างเดียว|summary only|no video)", _cmd_note, re.I))
+                _no_video = bool(re.search(r"(แค่สรุป|สรุปอย่างเดียว|ไม่ต้องทำวิดีโอ|ไม่ต้องทำคลิป|summary only|no video|วิเคราะห์เพลง|อารมณ์เพลง|ความหมายเพลง|จังหวะ|เนื้อเพลง|ฟังเพลง|lyrics|mood|meaning|beat|rhythm)", (_cmd_note + " " + _lt), re.I))
                 if not _no_video and _title and not _title.startswith("("):
                     try:
                         _short_t = re.sub(r"\s*#\S+", "", _title).split(". เนื้อหานี้")[0].strip()[:110] or "สรุปจากลิงก์"
