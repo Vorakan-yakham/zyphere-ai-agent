@@ -395,6 +395,15 @@ except Exception:
     TECH_RADAR = None
 
 try:
+    from zy_brain import ZyBrain
+    ZY_BRAIN = ZyBrain(BASE_DIR, data_dir=DATA_DIR)
+except Exception:
+    ZY_BRAIN = None
+
+# When ZY_BRAIN_ONLY=1, /api/ask never calls an external LLM provider at all.
+ZY_BRAIN_ONLY = os.environ.get("ZY_BRAIN_ONLY", "").strip().lower() in ("1", "true", "yes")
+
+try:
     from world_learning import WorldLearner
     WORLD_LEARN = WorldLearner(
         BASE_DIR,
@@ -5232,6 +5241,15 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
             return
+        if u.path in ("/api/zy-brain/train", "/api/zy_brain/train"):
+            if not ('ZY_BRAIN' in globals() and ZY_BRAIN):
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            try:
+                self._send_json(200, ZY_BRAIN.train(force=bool(body.get("force"))))
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
+            return
         if u.path in ("/api/world-learn/run", "/api/world_learning/run"):
             if not ('WORLD_LEARN' in globals() and WORLD_LEARN):
                 self._send_json(503, {"ok": False, "error": "unavailable"})
@@ -5242,6 +5260,12 @@ class Handler(SimpleHTTPRequestHandler):
                 limit = 10
             try:
                 res = WORLD_LEARN.run_once(limit=limit)
+                # World learning feeds Zyphere's own in-house brain model immediately.
+                try:
+                    if 'ZY_BRAIN' in globals() and ZY_BRAIN:
+                        res["zy_brain_train"] = ZY_BRAIN.train()
+                except Exception:
+                    pass
                 self._send_json(200, res)
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
@@ -5679,7 +5703,7 @@ class Handler(SimpleHTTPRequestHandler):
                 prov = {"configured": []}
             self._send_json(200, {
                 "ok": True,
-                "version": 26,
+                "version": 27,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "build": {"python": platform.python_version()},
                 "multi_agent": MULTI_AGENT.status() if MULTI_AGENT else {"ok": False, "error": "unavailable"},
@@ -6176,6 +6200,12 @@ class Handler(SimpleHTTPRequestHandler):
                 limit = 50
             self._send_json(200, SELF_BRAIN.list_agent_messages(box, limit) if SELF_BRAIN else {"ok": False, "error": "unavailable"})
             return
+        if u.path == "/api/zy-brain/status":
+            if not ('ZY_BRAIN' in globals() and ZY_BRAIN):
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            self._send_json(200, ZY_BRAIN.status())
+            return
         if u.path == "/api/world-learn/status":
             if not ('WORLD_LEARN' in globals() and WORLD_LEARN):
                 self._send_json(503, {"ok": False, "error": "unavailable"})
@@ -6519,7 +6549,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/nano-banana/status":
             import nano_banana as _nb
-            self._send_json(200, dict(_nb.status(), version=26))
+            self._send_json(200, dict(_nb.status(), version=27))
             return
         if u.path == "/api/health":
             def _provider_status():
@@ -6537,7 +6567,7 @@ class Handler(SimpleHTTPRequestHandler):
             status = {
                 "ok": True,
                 "name": "zyphere",
-                "version": 26,
+                "version": 27,
                 "build": {
                     "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     "python": platform.python_version(),
@@ -6577,15 +6607,16 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "name": "zyphere",
-                "version": 26,
+                "version": 27,
                 "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "providers": prov,
-                "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "tech_radar": bool(TECH_RADAR), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "web_evidence": bool(EXT_KNOWLEDGE)},
+                "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "tech_radar": bool(TECH_RADAR), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "zy_brain": bool('ZY_BRAIN' in globals() and ZY_BRAIN)},
                 "web_evidence": {"ok": bool(EXT_KNOWLEDGE), "fresh_query_detection": True, "sources_in_response": bool(EXT_KNOWLEDGE)},
                 "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False},
                 "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False},
+                "zy_brain": ZY_BRAIN.status() if ('ZY_BRAIN' in globals() and ZY_BRAIN) else {"ok": False, "error": "unavailable"},
                 "autonomous": {"enabled": bool(AUTO_MIND and AUTO_MIND.enabled)} if AUTO_MIND else {"enabled": False},
-            "world_learning": WORLD_LEARN.status() if ('WORLD_LEARN' in globals() and WORLD_LEARN) else {"ok": False, "enabled": False},
+                "world_learning": WORLD_LEARN.status() if ('WORLD_LEARN' in globals() and WORLD_LEARN) else {"ok": False, "enabled": False},
             })
             return
         return super().do_GET()
@@ -6952,14 +6983,14 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/nano-banana/status":
             import nano_banana as _nb
-            self._send_json(200, dict(_nb.status(), version=26))
+            self._send_json(200, dict(_nb.status(), version=27))
             return
         if u.path == "/api/image/edit":
             import nano_banana as _nb
             _st = _nb.status()
             if not _st["configured"]:
                 self._send_json(503, {"ok": False, "engine": "gemini_nano_banana",
-                                      "configured": False, "version": 26,
+                                      "configured": False, "version": 27,
                                       "error": "ยังไม่ได้ตั้งค่า GEMINI_API_KEY — ตั้งใน Environment (Render/local) เพื่อเปิดใช้ Nano Banana สำหรับสร้าง/ตัดต่อภาพระดับกราฟฟิก"})
                 return
             try:
@@ -6977,7 +7008,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 layers=int(body.get("layers") or 0),
                                 use_search=bool(body.get("use_search")),
                                 session_key=_sid)
-                self._send_json(200 if _res.get("ok") else 400, dict(_res, version=26))
+                self._send_json(200 if _res.get("ok") else 400, dict(_res, version=27))
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": _clip(str(e), 200)})
             return
@@ -7001,7 +7032,7 @@ class Handler(SimpleHTTPRequestHandler):
                                    use_search=bool(body.get("use_search")),
                                    session_key=str(body.get("session") or self.client_address[0]))
                     self._send_json(200 if res.get("ok") else (503 if not res.get("configured", True) else 400),
-                                    dict(res, version=26))
+                                    dict(res, version=27))
                     return
                 if wants_photo:
                     import real_photo as _rp
@@ -7306,6 +7337,15 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 _r = {"ok": False, "error": str(e)[:120]}
             self._send_json(200, _r)
+            return
+        if u.path in ("/api/zy-brain/train", "/api/zy_brain/train"):
+            if not ('ZY_BRAIN' in globals() and ZY_BRAIN):
+                self._send_json(503, {"ok": False, "error": "unavailable"})
+                return
+            try:
+                self._send_json(200, ZY_BRAIN.train(force=bool(body.get("force"))))
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
             return
         if u.path == "/api/zy-brain/grow":
             try:
@@ -8689,11 +8729,11 @@ class Handler(SimpleHTTPRequestHandler):
                     _script_lines.append("ช่วงที่ 1: สรุปใจความสำคัญจากลิงก์ที่ผู้ใช้ส่งมา")
                     _script_lines.append("ช่วงที่ 2: บอกผลกระทบ/ประโยชน์ที่คนดูเอาไปใช้ได้จริง")
                 _script_lines.append("ปิดคลิป: ชวนดูต้นทาง/ติดตามต่อ พร้อมระบุเครดิตแหล่งที่มา")
-                _is_music = bool(re.search(r"(เพลง|music|song|mv|official video|lyric|lyrics|audio|cover|live session)", (_title + " " + _desc + " " + _cmd_note), re.I))
+                _is_music = bool(re.search(r"(เพลง|\b(music|song|mv|official video|lyrics?|audio|cover|live session)\b)", (_title + " " + _desc + " " + _cmd_note), re.I))
                 _analysis_lines = []
                 _mood_hints = []
                 _td = (_title + " " + _desc).lower()
-                for _kw, _label in [("sad|เศร้า|อกหัก|cry|broken|lonely|เหงา","เศร้า/เหงา/อกหัก"),("love|รัก|romantic|หวาน","รัก/โรแมนติก"),("chill|lofi|relax|sleep|calm|สบาย","ชิล/ผ่อนคลาย"),("rock|metal|rap|hip hop|trap","เข้ม/มัน/พลังสูง"),("happy|joy|สนุก|สดใส","สดใส/สนุก"),("motivat|สู้|ฮึด|inspir","ให้กำลังใจ")]:
+                for _kw, _label in [(r"\b(sad|cry|broken|lonely)\b|เศร้า|อกหัก|เหงา","เศร้า/เหงา/อกหัก"),(r"\b(love|romantic)\b|รัก|หวาน","รัก/โรแมนติก"),(r"\b(chill|lofi|relax|sleep|calm)\b|สบาย","ชิล/ผ่อนคลาย"),(r"\b(rock|metal|rap|hip hop|trap)\b","เข้ม/มัน/พลังสูง"),(r"\b(happy|joy)\b|สนุก|สดใส","สดใส/สนุก"),(r"\b(motivat\w*|inspir\w*)\b|สู้|ฮึด","ให้กำลังใจ")]:
                     if re.search(_kw, _td, re.I):
                         _mood_hints.append(_label)
                 if _is_music:
@@ -8706,6 +8746,21 @@ class Handler(SimpleHTTPRequestHandler):
                     _analysis_lines.append(f"- ความยาว: {_meta.get('duration')} (ใช้ช่วยคาดโครงสร้างคลิป/เพลงได้คร่าว ๆ แต่ไม่รู้จังหวะ/คีย์จริง)")
                 if not _analysis_lines:
                     _analysis_lines.append("- ยังวิเคราะห์อารมณ์/ความหมาย/จังหวะจากเสียงจริงไม่ได้ เพราะไม่มี transcript/เนื้อเพลง/ไฟล์เสียง")
+                # Grounded public-source lookup for titled music/video links (no guessing, no audio claim).
+                _evidence_lines = []
+                if _title and not _title.startswith("(") and EXT_KNOWLEDGE:
+                    try:
+                        _q = _clip(re.sub(r"\s*\(.*?\)", "", _title) + " " + str(_meta.get("author") or ""), 160)
+                        _ev = EXT_KNOWLEDGE.search_all(_q, n=4, sources=["wikipedia", "web"])
+                        for _it in (_ev.get("results") or [])[:3]:
+                            _sn = _clip(_it.get("snippet") or "", 260)
+                            _uu = _clip(_it.get("url") or "", 300)
+                            if _sn and _uu:
+                                _evidence_lines.append(f"- {_clip(_it.get('title') or 'แหล่งข้อมูล', 120)}: {_sn}\n  ที่มา: {_uu}")
+                        if _evidence_lines:
+                            ZY_BRAIN.learn(_q, " ".join(_evidence_lines), source="public_link_evidence") if ('ZY_BRAIN' in globals() and ZY_BRAIN) else None
+                    except Exception:
+                        _evidence_lines = []
                 _cmd_msg = (
                     "รับลิงก์แล้วครับ ผมดึงข้อมูลที่อ่านได้จริงจากหน้าเว็บมาให้ (ไม่ได้เดาและไม่ได้ดู/ฟังวิดีโอจริง)\n\n"
                     f"- แหล่งที่มา: {_cmd_url}\n"
@@ -8719,6 +8774,7 @@ class Handler(SimpleHTTPRequestHandler):
                     + (f"- ข้อจำกัดการดึงข้อมูล: {_fetch_err}\n" if _fetch_err else "")
                     + "\nวิเคราะห์จากข้อมูลที่มี (ตามจริง):\n"
                     + "\n".join(_analysis_lines)
+                    + ("\n\nข้อมูลสาธารณะที่ค้นเจอจริง (อ้างอิงแหล่ง ไม่ใช่การฟังเสียง):\n" + "\n".join(_evidence_lines) if _evidence_lines else "")
                     + "\n\nสคริปต์สั้น (15-45 วิ) — สร้างจากข้อมูลที่อ่านได้จริง:\n"
                     + "\n".join("- " + ln for ln in _script_lines)
                     + "\n\nถ้าจะให้วิเคราะห์เพลงให้ลึก (อารมณ์/ความหมาย/จังหวะ/เนื้อหา) ส่งได้เลย: ชื่อเพลง+ศิลปิน, เนื้อเพลง, หรือช่วงเวลา (เช่น 11:35) พร้อมข้อความช่วงนั้น/ไฟล์เสียง — ผมจะวิเคราะห์จากข้อมูลนั้นทันที"
@@ -8767,7 +8823,7 @@ class Handler(SimpleHTTPRequestHandler):
                                       "video_job": _job,
                                       "video_job_id": str((_job or {}).get("id") or ""),
                                       "status_url": ("/api/video/status?id=" + str(_job["id"])) if _job else "",
-                                      "status": {"version": 26, "routed": "zyphere_command"}})
+                                      "status": {"version": 27, "routed": "zyphere_command"}})
                 return
 
             # Direct video request: start a real render job immediately with visible status.
@@ -8827,7 +8883,7 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                     self._send_json(200, {"ok": True, "text": _vtext, "video_job": _job,
                                           "video_job_id": _jid, "status_url": _status_path,
-                                          "status": {"version": 26, "routed": "video_job"}})
+                                          "status": {"version": 27, "routed": "video_job"}})
                     return
             except Exception as _v_e:
                 try:
@@ -8854,7 +8910,7 @@ class Handler(SimpleHTTPRequestHandler):
                             "- ตามตรง: เครื่องนี้ไม่มี GPU/โมเดล diffusion จึงไม่แกล้งทำเป็นตัดต่อโฟโตเรียลด้วยอัลกอริทึมในบ้านครับ"
                         )
                         self._send_json(200, {"ok": True, "text": _emsg,
-                                              "status": {"version": 26, "routed": "nano_banana_unconfigured"}})
+                                              "status": {"version": 27, "routed": "nano_banana_unconfigured"}})
                         return
                     _er = _nb.edit(_img_q, image=(body.get("image") or body.get("image_url") or None),
                                    previous_interaction_id=(str(body.get("previous_interaction_id") or "") or _nb.recall(_sid)),
@@ -8875,10 +8931,10 @@ class Handler(SimpleHTTPRequestHandler):
                             + "พิมพ์แก้ต่อได้เลยในข้อความถัดไป (ใช้บริบทภาพเดิมต่อเนื่อง ไม่ต้องแนบซ้ำ)"
                         )
                         self._send_json(200, {"ok": True, "text": _etxt, "image": _er,
-                                              "image_url": _eabs, "status": {"version": 26, "routed": "gemini_nano_banana_edit"}})
+                                              "image_url": _eabs, "status": {"version": 27, "routed": "gemini_nano_banana_edit"}})
                         return
                     self._send_json(200, {"ok": False, "text": "ตัดต่อภาพไม่สำเร็จ: " + _clip(str(_er.get("error") or "unknown"), 220),
-                                          "status": {"version": 26, "routed": "gemini_nano_banana_edit_error"}})
+                                          "status": {"version": 27, "routed": "gemini_nano_banana_edit_error"}})
                     return
                 if _img_req and not _img_edit and not _img_summary:
                     try:
@@ -8905,7 +8961,7 @@ class Handler(SimpleHTTPRequestHandler):
                                   "เครื่องนี้ไม่มี GPU/โมเดล diffusion จึงยังสร้างภาพโฟโตเรียลจากศูนย์ไม่ได้ (ตั้ง GEMINI_API_KEY เพื่อเปิดใช้ Gemini Nano Banana)"
                             )
                             self._send_json(200, {"ok": True, "text": _pmsg, "photo": _pr,
-                                                  "image_url": _pabs, "status": {"version": 26, "routed": "real_photo"}})
+                                                  "image_url": _pabs, "status": {"version": 27, "routed": "real_photo"}})
                             return
                     try:
                         import nano_banana as _nb
@@ -8926,7 +8982,7 @@ class Handler(SimpleHTTPRequestHandler):
                                     + "แก้ไขต่อได้ด้วยคำสั่ง เช่น 'เปลี่ยนแสงเป็นตอนเย็น' โดยไม่ต้องแนบภาพซ้ำ"
                                 )
                                 self._send_json(200, {"ok": True, "text": _gtxt, "image": _gr,
-                                                      "image_url": _gabs, "status": {"version": 26, "routed": "gemini_nano_banana"}})
+                                                      "image_url": _gabs, "status": {"version": 27, "routed": "gemini_nano_banana"}})
                                 return
                     except Exception as _nb_e:
                         try:
@@ -8958,7 +9014,7 @@ class Handler(SimpleHTTPRequestHandler):
                         + (_abs and f"![Zyphere image]({_abs})\n\n" or "")
                         + "ตามตรง: งานนี้เป็นการออกแบบเชิงอัลกอริทึมในบ้าน ไม่ใช่โมเดล diffusion/photo-real และไม่ได้คัดลอกน้ำหนักโมเดลภายนอก หากต้องการภาพโฟโตเรียล/ตัดต่อระดับกราฟฟิก ให้ตั้ง GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ Gemini Nano Banana"
                     )
-                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 26, "routed": "own_image_lab"}})
+                    self._send_json(200, {"ok": True, "text": msg, "image": _img, "image_url": _abs, "status": {"version": 27, "routed": "own_image_lab"}})
                     return
             except Exception as _img_e:
                 try:
@@ -9075,7 +9131,7 @@ class Handler(SimpleHTTPRequestHandler):
                     f"- autonomous: enabled={am.get('enabled')} running={am.get('running')} interval_sec={am.get('interval_sec')}\n\n"
                     "รันพัฒนาได้ทันที: เรียก `POST /api/improve/run` หรือ `/api/do` `{\"action\":\"self_improve\"}` (ตรวจสอบผลก่อนนำไปใช้จริง)."
                 )
-                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 26, "mode": "self_improve_status"}})
+                self._send_json(200, {"ok": True, "text": msg, "self_improve": st, "self_brain": sb if isinstance(sb, dict) else None, "autonomous": am, "status": {"version": 27, "mode": "self_improve_status"}})
                 return
             # Long-form book/article requests: route to one-shot runner so we don't
             # return a short Q&A draft. This gives plan/write/verify/save/report.
@@ -9100,7 +9156,7 @@ class Handler(SimpleHTTPRequestHandler):
                             f"ติดตามความคืบหน้าที่ปุ่ม \"งานยาว/เขียนหนังสือ (ครบวงจร)\" หรือ API `/api/task/job?job_id={jid}`\n"
                             f"เมื่อเสร็จจะมีไฟล์/ตัวอย่างหนังสือและรายงานว่า complete จริงหรือไม่ (ไม่อ้างว่าเสร็จถ้ายังไม่ครบ)"
                         )
-                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 26, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
+                        self._send_json(200, {"ok": True, "text": msg, "one_shot_job": resj, "status": {"version": 27, "routed": "one_shot", "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}})
                         return
                     # if no keys / unavailable, fall through to normal answer (honest)
             modes = [m for m in (story_mode, longform_mode) if m]
@@ -9118,14 +9174,17 @@ class Handler(SimpleHTTPRequestHandler):
             if sys_p:
                 clean.insert(0, {"role": "system", "content": sys_p[:7000]})
             try:
-                from brain_ensemble import ensemble
-                res = ensemble(clean)
-                # A single model call can still stop early. Keep asking it to
-                # continue until the requested piece is actually long.
-                if story_mode:
-                    res = _story_boost(clean, res, 2200, max_rounds=5)
-                elif longform_mode:
-                    res = _longform_boost(clean, res, 8000, max_rounds=4)
+                if ZY_BRAIN_ONLY:
+                    res = {"ok": False, "error": "inhouse_zy_brain_only"}
+                else:
+                    from brain_ensemble import ensemble
+                    res = ensemble(clean)
+                    # A single model call can still stop early. Keep asking it to
+                    # continue until the requested piece is actually long.
+                    if story_mode:
+                        res = _story_boost(clean, res, 2200, max_rounds=5)
+                    elif longform_mode:
+                        res = _longform_boost(clean, res, 8000, max_rounds=4)
             except Exception as e:
                 res = {"ok": False, "error": _clip(str(e), 200)}
             if not res.get("ok"):
@@ -9136,20 +9195,29 @@ class Handler(SimpleHTTPRequestHandler):
                 except Exception:
                     pass
                 _local_ans = ""
+                # Primary: Zyphere's own trainable in-house brain (no external LLM).
+                try:
+                    if 'ZY_BRAIN' in globals() and ZY_BRAIN:
+                        _local_ans = str(ZY_BRAIN.answer(last_text, web_evidence=web_evidence) or "").strip()
+                except Exception as _ze:
+                    print("zy_brain_answer_error=" + _clip(str(_ze), 180), flush=True)
+                    _local_ans = ""
+
+                # Secondary: symbolic memory brain (also learns from web evidence).
                 try:
                     from local_brain import LocalBrain as _LB
                     _lbp = os.path.join(DATA_DIR, "brain.json")
                     _lb = _LB(_lbp)
-                    # self-learn from web evidence into local brain
                     try:
                         if web_evidence and isinstance(web_evidence, dict) and web_evidence.get("results"):
                             _lb.learn_from_web(last_text, web_evidence)
                     except Exception:
                         pass
-                    _local_ans = str(_lb.ask(last_text, web_evidence=web_evidence) or "").strip()
+                    if not _local_ans:
+                        _local_ans = str(_lb.ask(last_text, web_evidence=web_evidence) or "").strip()
                 except Exception:
-                    _local_ans = ""
-                _no_keys = ("no ai key" in _err.lower()) or ("no provider key" in _err.lower()) or ("no api keys" in _err.lower())
+                    pass
+                _no_keys = ("no ai key" in _err.lower()) or ("no provider key" in _err.lower()) or ("no api keys" in _err.lower()) or ("inhouse_zy_brain_only" in _err.lower())
                 # If we have real web evidence, answer extractively (no LLM needed).
                 _web_fb = ""
                 try:
@@ -9166,32 +9234,40 @@ class Handler(SimpleHTTPRequestHandler):
                         _web_fb = "\n".join(_wlines)
                 except Exception:
                     _web_fb = ""
-                if _local_ans and len(_local_ans) > 20 and "ขออภัย" not in _local_ans:
+                if _local_ans and len(_local_ans) > 20 and not _local_ans.startswith("ขออภัย"):
                     _fb = _local_ans
                 elif _web_fb:
                     _fb = _web_fb
                 elif _no_keys:
+                    _zs = ZY_BRAIN.status() if ('ZY_BRAIN' in globals() and ZY_BRAIN) else {}
                     _fb = (
-                        "ตอนนี้ยังไม่มีโมเดลภาษา (LLM) ต่ออยู่ ระบบจึงใช้ 'สมองในเครื่อง' ของ Zyphere ที่ผมพัฒนาให้เรียนรู้เองจากข้อมูล/หลักฐานที่มีอยู่\n\n"
-                        "สิ่งที่ทำได้ตอนนี้โดยไม่พึ่งโมเดลภายนอก:\n"
-                        "- `zyphere <ลิงก์ YouTube/Facebook>` = ดึงข้อมูลสาธารณะจริง + ทำสคริปต์/สรุป + สร้างคลิปสรุป\n"
-                        "- ตอบจากความจำ/กฎ/หลักฐานเว็บที่ระบบดึงมาได้ (แบบ symbolic/retrieval, ไม่ใช่ LLM)\n"
-                        "- เรียนรู้จากบทสนทนา/หลักฐานที่เจอ แล้วเก็บลงความจำในเครื่อง (`data/brain.json`, `data/self_brain/*`)\n\n"
-                        "ตามตรง (สำคัญ): สมองนี้ 'สร้างเองในโปรเจกต์' ได้จริง แต่ยังไม่ใช่ LLM ที่เทรนจากศูนย์เหมือนโมเดลใหญ่ ดังนั้นการคุยอิสระจะยังไม่เท่าโมเดลภาษา\n"
-                        "ถ้าต้องการสมองภาษาเก่งแบบ local โดยไม่พึ่งผู้ให้บริการภายนอก: รัน Ollama บนเครื่องที่เปิดตลอด แล้วตั้ง `OLLAMA_URL` + `OLLAMA_MODEL` (ระบบรองรับอยู่แล้ว)\n"
-                        "ถ้าจะใช้ผู้ให้บริการภายนอก: ตั้ง `GROQ_API_KEY`/`OPENROUTER_API_KEY`/`GEMINI_API_KEY` แล้ว redeploy"
+                        "ตอนนี้ Zyphere ใช้ 'สมองในบ้านที่เทรนเอง' (ไม่เรียก LLM ภายนอก) ตามที่ตั้งใจไว้\n\n"
+                        "สิ่งที่สมองในเครื่องทำได้จริงตอนนี้:\n"
+                        "- `zyphere <ลิงก์ YouTube/Facebook>` = ดึงข้อมูลสาธารณะจริง + วิเคราะห์/ทำสคริปต์ + สร้างคลิปสรุป\n"
+                        "- ตอบจากโมเดลภาษาสถิติที่เทรนจากคลังข้อมูลของ Zyphere เอง + ดึงหลักฐานเว็บจริง + ความจำ (`data/brain.json`, `data/zy_brain_model.json`, `data/self_brain/*`)\n"
+                        "- เรียนรู้จากทุกบทสนทนา/หลักฐานใหม่ แล้วเทรนโมเดลในบ้านซ้ำอัตโนมัติ ดูสถานะได้ที่ `/api/zy-brain/status`\n\n"
+                        f"สถานะสมองในบ้าน: {_zs.get('chunks', 0)} ชิ้นความรู้, เทรนไป {_zs.get('train_count', 0)} รอบ, vocab {_zs.get('vocab', 0)}\n"
+                        "ตามตรง (สำคัญ): นี่คือโมเดลในบ้านที่ Zyphere สร้างและเทรนเอง ไม่ใช่ LLM ขนาดใหญ่ที่เทรนจากศูนย์ "
+                        "ดังนั้นความลื่นไหล/ความรู้ทั่วไปยังไม่เท่าโมเดลใหญ่ แต่จะค่อย ๆ แข็งขึ้นตามข้อมูลที่ระบบเรียนรู้สะสม"
                     )
                 else:
                     _fb = (
                         "ตอนนี้เรียกโมเดลภายนอกไม่สำเร็จชั่วคราว (" + _clip(_err, 160) + ")\n\n"
-                        "ลองใหม่ได้อีกครั้ง หรือเช็กคีย์/โควตา/ชื่อโมเดลใน Environment (GROQ_API_KEY / OPENROUTER_API_KEY / GEMINI_API_KEY / OLLAMA_URL) "
-                        "แล้ว redeploy ถ้าเพิ่งแก้ค่า"
+                        "ระบบยังสามารถตอบด้วยสมองในบ้านของ Zyphere ได้เสมอ (ตั้ง `ZY_BRAIN_ONLY=1` เพื่อไม่พึ่งผู้ให้บริการภายนอกเลย) "
+                        "หรือลองใหม่ภายหลังหากใช้โมเดลภายนอกเสริม"
                     )
                 self._send_json(200, {"ok": True, "text": _fb,
-                                      "fallback": "local_brain" if (_local_ans and len(_local_ans) > 20 and "ขออภัย" not in _local_ans) else "setup_guidance",
-                                      "status": {"version": 26, "llm_error": _clip(_err, 160), "llm_configured": not _no_keys}})
+                                      "fallback": "zy_brain" if (_local_ans and len(_local_ans) > 20 and not _local_ans.startswith("ขออภัย")) else "setup_guidance",
+                                      "status": {"version": 27, "llm_error": _clip(_err, 160), "llm_configured": not _no_keys,
+                                                 "zy_brain": bool('ZY_BRAIN' in globals() and ZY_BRAIN), "zy_brain_only": ZY_BRAIN_ONLY}})
                 return
             answer_text = res.get("text", "")
+            # Self-learning: every real answer becomes training data for Zyphere's own brain.
+            try:
+                if answer_text and ('ZY_BRAIN' in globals() and ZY_BRAIN):
+                    ZY_BRAIN.learn(last_text, answer_text[:1200], source="assistant_answer")
+            except Exception:
+                pass
             # Attach real evidence metadata (never fake sources)
             evidence_meta = None
             try:
@@ -9286,7 +9362,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "intent": (intent or {}).get("intent") if intent else None,
                        "rag_hits": (rag_info or {}).get("hits") if rag_info else 0,
                        "self_corrected": corrections,
-                       "status": {"version": 26, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
+                       "status": {"version": 27, "self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND)}}
             if evidence_meta:
                 payload["evidence"] = evidence_meta
             self._send_json(200, payload)
@@ -9314,6 +9390,12 @@ def main():
             print("autonomous_thinking=" + str(started.get("started") or started.get("already_running") or False), flush=True)
     except Exception as e:
         print("autonomous_thinking_error=" + _clip(str(e), 160), flush=True)
+    try:
+        if 'ZY_BRAIN' in globals() and ZY_BRAIN:
+            tr = ZY_BRAIN.train()
+            print("zy_brain=" + str(tr.get("chunks") or 0) + "_chunks", flush=True)
+    except Exception as e:
+        print("zy_brain_error=" + _clip(str(e), 160), flush=True)
     try:
         if 'WORLD_LEARN' in globals() and WORLD_LEARN and getattr(WORLD_LEARN, 'enabled', False):
             wl = WORLD_LEARN.start()
@@ -9345,7 +9427,7 @@ def main():
     except Exception:
         pass
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), partial(Handler, directory=BASE_DIR))
-    print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=26", flush=True)
+    print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=27", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
