@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2027-01-01T16:34:09.802825Z
+เวลา: 2027-01-01T22:43:04.733537Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -25,12 +25,12 @@
 | coverpub | {"ok": true, "summary": {}} |
 | store_audit | {"ok": true, "summary": {"books": 46}} |
 | roadmap | {"ok": true, "summary": {}} |
-| wish | {"ok": true, "summary": {"round": 2}} |
+| wish | {"ok": true, "summary": {"round": 1}} |
 | revenue_auto | {"ok": true, "summary": {}} |
 | samples | {"ok": true, "summary": {}} |
 | typeset | {"ok": true, "summary": {}} |
-| ebook_complete | {"ok": true, "summary": {"books": 0}} |
-| ebook | {"ok": false, "summary": {}} |
+| ebook_complete | {"ok": true, "summary": {"books": 6}} |
+| ebook | {"ok": true, "summary": {}} |
 | ebook_editor | {"ok": false, "summary": {}} |
 | differentiation | {"ok": true, "summary": {}} |
 | council_briefing | {"ok": true, "summary": {}} |
@@ -82,7 +82,7 @@
 | samples_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | typeset_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | ebook_complete_pulse1 | {"ok": true, "fix": null, "keep": null} |
-| ebook_pulse1 | {"ok": false, "fix": null, "keep": null} |
+| ebook_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | editor_pulse1 | {"ok": false, "fix": null, "keep": null} |
 | diff_pulse1 | {"ok": true, "fix": null, "keep": null} |
 | value_pulse1 | {"ok": true, "fix": null, "keep": null} |
@@ -252,6 +252,6 @@
 | radar_pulse5 | {"ok": false, "error": "module 'tech_radar' has no attribute 'run'"} |
 | modernize_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | it_review_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| assembly | {"ok": true, "store": {"books": 46, "price_min": 20, "price_max": 50, "unique_prices": 7}, "covers": 46, "next_plan": ["qa", "offline", "compete", "sales", "book"], "note": "ทุกแผนกส่งงานแยกกัน → ประกอบเป็นร้าน+ปก+แผนชิ้ |
+| assembly | {"ok": true, "store": {"books": 46, "price_min": 20, "price_max": 50, "unique_prices": 7}, "covers": 46, "next_plan": ["sound", "qa", "offline", "compete", "sales"], "note": "ทุกแผนกส่งงานแยกกัน → ประกอบเป็นร้าน+ปก+แผนชิ |
 
 ถ้าฝ่ายไหนมี error ระบบจะเรียนรู้แล้วพยายามแก้ในรอบถัดไป
