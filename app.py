@@ -1694,7 +1694,16 @@ def _save_knowledge(data):
     with KNOW_LOCK:
         # Ensure we have a dict to work with
         data = data if isinstance(data, dict) else _default_knowledge()
+        items = data.get("items") if isinstance(data.get("items"), list) else []
+        data["items"] = items
         data["updated_at"] = int(time.time())
+        # build catalog/TOC (สารบัญ)
+        try:
+            data["catalog"] = _build_knowledge_catalog(items)
+            data["catalog_updated_at"] = data["updated_at"]
+            data["catalog_count"] = len(data["catalog"])
+        except Exception:
+            data.setdefault("catalog", {})
         tmp_path = f"{KNOW_PATH}.tmp"
         try:
             with open(tmp_path, "w", encoding="utf-8") as f:
@@ -1710,6 +1719,71 @@ def _save_knowledge(data):
 
 def _norm_topic(topic):
     return re.sub(r"\s+", " ", str(topic or "")).strip().casefold()
+
+
+def _knowledge_category(entry):
+    """Classify a knowledge entry into a catalog category (สารบัญ)."""
+    e = entry if isinstance(entry, dict) else {}
+    text = " ".join([
+        str(e.get("category") or ""),
+        str(e.get("kind") or ""),
+        str(e.get("source") or ""),
+        str(e.get("topic") or e.get("title") or ""),
+        str(e.get("summary") or "")[:300],
+        str(e.get("url") or ""),
+    ]).lower()
+    # explicit category wins
+    explicit = str(e.get("category") or "").strip().lower()
+    allowed = {"ai_technology","research_science","world_news","business_economy","security_safety","software_dev","health","education","policy_law","culture_society","system_self","web_evidence","chat_learning","general"}
+    if explicit in allowed:
+        return explicit
+    rules = [
+        ("research_science", ["openalex", "arxiv", "paper", "research", "study", "doi", "journal", "วิจัย", "งานวิจัย", "วิทยาศาสตร์"]),
+        ("ai_technology", ["ai", "llm", "agent", "model", "machine learning", "deep learning", "neural", "gpt", "gemini", "openai", "nvidia", "เทคโนโลยี", "ปัญญาประดิษฐ์", "เอไอ"]),
+        ("software_dev", ["python", "javascript", "code", "github", "api", "software", "program", "bug", "โค้ด", "โปรแกรม", "พัฒนา"]),
+        ("security_safety", ["security", "safety", "malware", "phishing", "vuln", "privacy", "ความปลอดภัย", "ไซเบอร์", "หลอกลวง"]),
+        ("business_economy", ["business", "market", "economy", "startup", "finance", "stock", "ลงทุน", "ธุรกิจ", "การเงิน", "ตลาด"]),
+        ("health", ["health", "medical", "disease", "medicine", "สุขภาพ", "โรค", "ยา", "แพทย์"]),
+        ("education", ["education", "learn", "course", "school", "ศึกษา", "เรียน", "สอน"]),
+        ("policy_law", ["law", "policy", "regulation", "government", "กฎหมาย", "นโยบาย", "รัฐ"]),
+        ("world_news", ["news", "breaking", "world", "เหตุการณ์", "ข่าว"]),
+        ("web_evidence", ["web_evidence", "web search", "search_web"]),
+        ("chat_learning", ["chat", "user_question", "conversation"]),
+        ("system_self", ["self_brain", "autonomous", "world_learning", "tech_radar", "zyphere"]),
+    ]
+    for cat, keys in rules:
+        if any(k in text for k in keys):
+            return cat
+    return "general"
+
+
+def _build_knowledge_catalog(items):
+    """Build a TOC/catalog (สารบัญ) grouped by category."""
+    catalog = {}
+    for it in (items or []):
+        if not isinstance(it, dict):
+            continue
+        cat = _knowledge_category(it)
+        it["category"] = cat
+        node = catalog.setdefault(cat, {"category": cat, "count": 0, "latest_at": 0, "items": []})
+        node["count"] += 1
+        ts = int(it.get("updated_at") or it.get("created_at") or it.get("t") or 0)
+        if ts > node["latest_at"]:
+            node["latest_at"] = ts
+        if len(node["items"]) < 20:
+            node["items"].append({
+                "id": it.get("id"),
+                "topic": _clip(it.get("topic") or it.get("title") or "", 160),
+                "source": _clip(it.get("source") or "", 80),
+                "url": _clip(it.get("url") or "", 300),
+                "updated_at": ts,
+                "status": it.get("status") or "",
+            })
+    # stable order by count desc
+    ordered = {}
+    for cat, node in sorted(catalog.items(), key=lambda kv: (-kv[1].get("count",0), kv[0])):
+        ordered[cat] = node
+    return ordered
 
 
 def add_knowledge(entry):
@@ -5645,6 +5719,16 @@ class Handler(SimpleHTTPRequestHandler):
             sources = [x for x in (q.get("sources", [""])[0] or "").split(",") if x]
             res = EXT_KNOWLEDGE.search_all(query, n, sources) if EXT_KNOWLEDGE else {"ok": False, "error": "unavailable"}
             self._send_json(200 if res.get("ok") else 400, res)
+            return
+        if u.path == "/api/knowledge/catalog":
+            data = load_knowledge()
+            items = data.get("items") if isinstance(data, dict) else []
+            cat = data.get("catalog") if isinstance(data, dict) else None
+            if not isinstance(cat, dict) or not cat:
+                cat = _build_knowledge_catalog(items or [])
+            # summary list for UI
+            summary = [{"category": k, "count": v.get("count",0), "latest_at": v.get("latest_at",0)} for k,v in cat.items()]
+            self._send_json(200, {"ok": True, "catalog": cat, "summary": summary, "total": len(items or []), "updated_at": data.get("updated_at")})
             return
         if u.path == "/api/knowledge/external/search":
             q = urllib.parse.parse_qs(u.query)
