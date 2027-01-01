@@ -8417,9 +8417,24 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                 except Exception:
                     pass
-            # Zyphere command: "zyphere <url> [instruction]" — fetch public source and build a reel-style brief.
+            # Zyphere command/link brief: "zyphere <url>" OR a bare/summarize request with a supported URL.
             try:
-                _cmd = re.match(r'^\s*zyphere\s+(https?://\S+)(?:\s+([\s\S]+))?$', str(last_text or ''), re.I)
+                _lt = str(last_text or '').strip()
+                _cmd = re.match(r'^\s*zyphere\s+(https?://\S+)(?:\s+([\s\S]+))?$', _lt, re.I)
+                if not _cmd:
+                    _um = re.search(r'(https?://[^\s<>"\']+)', _lt)
+                    _u = (_um.group(1).rstrip('.,)') if _um else '')
+                    _is_media_url = bool(re.search(r'(youtube\.com/|youtu\.be/|facebook\.com/(reel|share|watch|video)|instagram\.com/|tiktok\.com/|x\.com/|twitter\.com/)', _u, re.I))
+                    _bare = bool(_u) and (len(_lt) <= len(_u) + 6)
+                    _asks = bool(re.search(r'(สรุป|ดูคลิป|ดูวิดีโอ|ดูวีดีโอ|ดูให้|วิเคราะห์|เล่า|เกี่ยวกับอะไร|มีอะไร|รีวิว|summarize|summary|what is this|watch)', _lt, re.I))
+                    if _u and (_bare or (_is_media_url and _asks) or (_is_media_url and len(_lt) < 220)):
+                        _cmd = re.match(r'^(https?://\S+)(?:\s+([\s\S]+))?$', (_u + (' ' + _lt.replace(_u, '').strip() if not _bare else '')).strip(), re.I)
+                        if not _cmd:
+                            # fabricate a match-like object via simple namespace
+                            class _M:
+                                def group(self, n):
+                                    return _u if n == 1 else (_lt.replace(_u, '').strip() or '')
+                            _cmd = _M()
             except Exception:
                 _cmd = None
             if _cmd:
@@ -8458,6 +8473,7 @@ class Handler(SimpleHTTPRequestHandler):
                         pass
                     return _p.m
                 try:
+                    _is_yt = bool(re.search(r'(youtube\.com/watch|youtu\.be/|youtube\.com/shorts/)', _cmd_url, re.I))
                     _rh = requests.get(_cmd_url, headers={"User-Agent": "Mozilla/5.0 (compatible; Zyphere/1.0)",
                                                           "Accept-Language": "th,en;q=0.9"},
                                        timeout=(8, 15), allow_redirects=True, stream=True)
@@ -8469,7 +8485,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 continue
                             _total += len(_part)
                             _chunks.append(_part)
-                            if _total >= 2 * 1024 * 1024:
+                            if _total >= (3 * 1024 * 1024 if _is_yt else 2 * 1024 * 1024):
                                 break
                     _rh.close()
                     _rht = b"".join(_chunks).decode("utf-8", errors="ignore") if _chunks else ""
@@ -8486,6 +8502,40 @@ class Handler(SimpleHTTPRequestHandler):
                             _tend = _rht.lower().find("</title>", _te + 1) if _te >= 0 else -1
                             if _te >= 0 and _tend > _te:
                                 _meta["title"] = _dec_ent(_rht[_te + 1:_tend])[:300]
+                    # YouTube: oEmbed + length/description from page JSON (public metadata only)
+                    if _is_yt:
+                        try:
+                            _o = requests.get("https://www.youtube.com/oembed",
+                                              params={"url": _cmd_url, "format": "json"},
+                                              headers={"User-Agent": "Mozilla/5.0"}, timeout=12)
+                            if _o.ok:
+                                _oj = _o.json()
+                                _meta["title"] = _dec_ent(_oj.get("title") or _meta["title"])[:300]
+                                _meta["site"] = _dec_ent(_oj.get("author_name") or _meta["site"])[:200]
+                                _meta["image"] = _oj.get("thumbnail_url") or _meta["image"]
+                                _meta["author"] = _dec_ent(_oj.get("author_name") or "")[:200]
+                        except Exception:
+                            pass
+                        _ls = re.search(r'"lengthSeconds":"?(\d+)"?', _rht)
+                        if _ls:
+                            _sec = int(_ls.group(1))
+                            _meta["duration_sec"] = _sec
+                            _meta["duration"] = ("%d:%02d:%02d" % (_sec//3600, (_sec%3600)//60, _sec%60)) if _sec >= 3600 else ("%d:%02d" % (_sec//60, _sec%60))
+                        _sd = re.search(r'"shortDescription":"(.*?)","isCrawlable"', _rht, re.S)
+                        if _sd:
+                            try:
+                                _sdt = json.loads('"' + _sd.group(1).replace('"', '\\"') + '"')
+                            except Exception:
+                                try:
+                                    _sdt = _sd.group(1).encode('utf-8').decode('unicode_escape', errors='ignore')
+                                except Exception:
+                                    _sdt = _sd.group(1)
+                            _sdt = _dec_ent(str(_sdt).replace('\n', ' ').replace('\r', ' '))[:1500]
+                            if _sdt and len(_sdt) > len(_meta.get("description") or ""):
+                                _meta["description"] = _sdt
+                        _vc = re.search(r'"viewCount":"?(\d+)"?', _rht)
+                        if _vc:
+                            _meta["views"] = _vc.group(1)
                 except Exception as _fe:
                     _fetch_err = _clip(str(_fe), 120)
                 _title = _meta["title"] or "(ไม่พบชื่อจากหน้าเว็บ)"
@@ -8504,15 +8554,18 @@ class Handler(SimpleHTTPRequestHandler):
                     "รับคำสั่ง Zyphere แล้วครับ (วิเคราะห์ลิงก์ + ทำสคริปต์สั้นแบบคลิป)\n\n"
                     f"- แหล่งที่มา: {_cmd_url}\n"
                     f"- หัวข้อที่อ่านได้: {_clip(_title, 260)}\n"
+                    + (f"- ช่อง/ผู้สร้าง: {_clip(_meta.get('author') or _meta.get('site') or '', 180)}\n" if (_meta.get('author') or _meta.get('site')) else "")
+                    + (f"- ความยาววิดีโอ: {_meta.get('duration')}\n" if _meta.get('duration') else "")
+                    + (f"- ยอดวิว (metadata): {_meta.get('views')}\n" if _meta.get('views') else "")
                     + (f"- รายละเอียด (OG metadata): {_clip(_desc, 700)}\n" if _desc
                        else "- รายละเอียด: อ่าน metadata จากหน้าเว็บไม่ได้เต็มที่ (แพลตฟอร์มอาจบล็อก)\n")
                     + (f"- หมายเหตุผู้ใช้: {_clip(_cmd_note, 220)}\n" if _cmd_note else "")
                     + (f"- ข้อจำกัดการดึงข้อมูล: {_fetch_err}\n" if _fetch_err else "")
                     + "\nสคริปต์สั้น (สไตล์คลิปเล่าเรื่อง 15-45 วิ) — สร้างจากข้อมูลที่อ่านได้จริง:\n"
                     + "\n".join("- " + ln for ln in _script_lines)
-                    + "\n\nตามตรง: ผมอ่านได้จาก metadata/OG ของหน้าเว็บเท่าที่เข้าถึงได้ "
-                      "ไม่ได้ดูวิดีโอจริงหรือได้ยินเสียงในคลิป ถ้าต้องการให้แม่นขึ้นส่งข้อความ/สรุปจากคลิปมาเพิ่ม "
-                      "หรือให้ผมสร้างวิดีโอสรุปจากสคริปต์นี้ต่อได้ครับ"
+                    + "\n\nตามตรง: ผมอ่านได้จาก metadata/oEmbed/คำอธิบายสาธารณะของหน้าเว็บเท่าที่เข้าถึงได้ "
+                      "ไม่ได้ดูวิดีโอจริงหรือได้ยินเสียงในคลิป ถ้าต้องการสรุปช่วงเวลาหนึ่งแบบแม่น (เช่น นาที 11:35) "
+                      "ให้ส่งข้อความถอดเสียง/สรุปช่วงนั้นมา หรือแนบไฟล์เสียง/วิดีโอมาให้ถอดได้ครับ"
                 )
                 # Automatically render a reel-style summary video from verified public metadata.
                 _job = None
