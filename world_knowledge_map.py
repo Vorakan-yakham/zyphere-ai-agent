@@ -17,6 +17,22 @@ from urllib.parse import quote
 from faculty_expansion import TREE
 
 # Thai -> English search hints for public sources (used to broaden recall).
+# Extra practical domains (not in faculty_expansion.TREE) that Zyphere should learn/develop.
+EXTRA_DOMAINS = {
+    "กราฟิกคอมพิวเตอร์-3D-วีดีโอเสมือนจริง": {
+        "sub_branches": ["กราฟิก 2D และองค์ประกอบศิลป์", "โมเดล 3D และวัสดุ PBR", "แสง กล้อง และเรนเดอร์", "แอนิเมชันและซิมูเลชัน", "คอมโพสิต ตัดต่อ และเสียง", "เรียลไทม์/Unreal/Virtual Production"],
+        "concepts": ["raster vs vector","composition","color theory","Blender","mesh UV texture","PBR material","HDRI lighting","Cycles Eevee","keyframe animation","rigging","physics simulation","compositing","DaVinci Resolve","Unreal Engine","virtual production","camera tracking"],
+        "query_en": "computer graphics 3D Blender realistic rendering PBR animation virtual production CGI tutorial",
+        "query_th": "กราฟิกคอมพิวเตอร์ 3D Blender เรนเดอร์สมจริง แอนิเมชัน วิดีโอเสมือนจริง",
+    },
+    "การพัฒนา Zyphere-ระบบเอเจนต์": {
+        "sub_branches": ["สถาปัตยกรรมเอเจนต์", "ความจำและ RAG", "การประเมินและความปลอดภัย", "เครื่องมือและออโตเมชัน", "การเรียนรู้ด้วยตนเอง"],
+        "concepts": ["agent architecture","tool use","RAG","memory","eval harness","safety guardrails","self improvement loop","world learning","local model"],
+        "query_en": "autonomous AI agent architecture self improvement evaluation memory tool use open source",
+        "query_th": "เอเจนต์ AI พัฒนาตัวเอง สถาปัตยกรรม ความจำ การประเมิน เครื่องมือ",
+    },
+}
+
 EN_HINTS = {
     "ฟิสิกส์ควอนตัม": "quantum mechanics entanglement computing",
     "ฟิสิกส์คลาสสิก": "classical mechanics thermodynamics electromagnetism",
@@ -79,10 +95,10 @@ def _concepts(faculty):
 def build_map():
     """Return all learnable world domains with concrete public-source queries."""
     rows = []
-    for fac, subs in TREE.items():
-        concepts = _concepts(fac)
-        en = EN_HINTS.get(fac) or " ".join(concepts[:4])
-        th = fac.replace("-", " ")
+    for fac, subs in list(TREE.items()) + [(k, {s:[] for s in v["sub_branches"]}) for k,v in EXTRA_DOMAINS.items()]:
+        concepts = _concepts(fac) if fac in TREE else list((EXTRA_DOMAINS.get(fac) or {}).get("concepts") or [])
+        en = EN_HINTS.get(fac) or (EXTRA_DOMAINS.get(fac) or {}).get("query_en") or " ".join(concepts[:4])
+        th = (EXTRA_DOMAINS.get(fac) or {}).get("query_th") or fac.replace("-", " ")
         rows.append({
             "faculty": fac,
             "sub_branches": list(subs.keys()),
@@ -108,7 +124,7 @@ def build_map():
 
 def coverage(knowledge_items, world_state=None):
     """Measure learned vs empty domains from real stored knowledge."""
-    counts = {fac: 0 for fac in TREE}
+    counts = {fac: 0 for fac in list(TREE.keys()) + list(EXTRA_DOMAINS.keys())}
     for it in (knowledge_items or []):
         if not isinstance(it, dict):
             continue
@@ -131,7 +147,8 @@ def coverage(knowledge_items, world_state=None):
 def priority_faculties(cov, n=3):
     """Round-robin priority: least-learned domains first (even growth across the map)."""
     counts = cov.get("counts") or {}
-    ranked = sorted(TREE.keys(), key=lambda k: (counts.get(k, 0), k))
+    keys = list(TREE.keys()) + list(EXTRA_DOMAINS.keys())
+    ranked = sorted(keys, key=lambda k: (counts.get(k, 0), k))
     return ranked[:max(1, min(int(n or 3), len(ranked)))]
 
 
