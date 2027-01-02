@@ -1,6 +1,6 @@
 # Zyphere ทำงานเองโดยไม่มีผู้ใช้สั่ง
 
-เวลา: 2027-01-01T22:43:04.733537Z
+เวลา: 2027-01-02T03:03:13.056035Z
 รันโดย: GitHub Actions autonomy.yml (cron 5 นาที + Render self-dispatch ทุก 60 วิ · 5 pulse ย่อย)โหมด: ทุกแผนกทำงานคู่ขนาน (max 8 workers) → ประกอบผลเป็นชิ้นเดียว
 
 | ฝ่าย | ผลที่เกิดจริง |
@@ -39,7 +39,7 @@
 | solver | {"ok": true, "summary": {}} |
 | devices | {"ok": false, "summary": {}} |
 | knowledge | {"ok": true, "summary": {}} |
-| disciplines | {"ok": true, "summary": {"count": 2}} |
+| disciplines | {"ok": true, "summary": {"count": 0}} |
 | brain | {"ok": true, "summary": {"round": 1}} |
 | imagination | {"ok": true, "summary": {}} |
 | media | {"ok": true, "summary": {"status": "both"}} |
@@ -50,7 +50,7 @@
 | storetest | {"ok": false, "summary": {}} |
 | progress | {"ok": true, "summary": {"idle": 12}} |
 | design | {"ok": true, "summary": {}} |
-| it_review | {"ok": true, "summary": {}} |
+| it_review | {"ok": false, "summary": {}} |
 | security | {"ok": true, "summary": {}} |
 | qa | {"ok": true, "summary": {"keep": 17, "fix": 1}} |
 | jarvis | {"ok": true, "summary": {}} |
@@ -252,6 +252,6 @@
 | radar_pulse5 | {"ok": false, "error": "module 'tech_radar' has no attribute 'run'"} |
 | modernize_pulse5 | {"ok": true, "fix": null, "keep": null} |
 | it_review_pulse5 | {"ok": true, "fix": null, "keep": null} |
-| assembly | {"ok": true, "store": {"books": 46, "price_min": 20, "price_max": 50, "unique_prices": 7}, "covers": 46, "next_plan": ["sound", "qa", "offline", "compete", "sales"], "note": "ทุกแผนกส่งงานแยกกัน → ประกอบเป็นร้าน+ปก+แผนชิ |
+| assembly | {"ok": true, "store": {"books": 46, "price_min": 20, "price_max": 50, "unique_prices": 7}, "covers": 46, "next_plan": ["qa", "offline", "compete", "sales", "book"], "note": "ทุกแผนกส่งงานแยกกัน → ประกอบเป็นร้าน+ปก+แผนชิ้ |
 
 ถ้าฝ่ายไหนมี error ระบบจะเรียนรู้แล้วพยายามแก้ในรอบถัดไป

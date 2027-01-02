@@ -7,8 +7,8 @@
 
 ## สิ่งที่ระบบเลือกเอง
 - เป้าหมายที่แย่ที่สุด: **qa** (severity 1.00)
-- เครื่องมือที่เลือก: **autonomous_scout** (จากคะแนนความเชื่อ + exploration)
-- การให้คะแนน: [["autonomous_scout", 0.351], ["cover_designer", 0.302], ["storefront_rebuild", 0.274], ["qa_supreme", 0.215], ["image_quality_loop", 0.198]]
+- เครื่องมือที่เลือก: **wish_cycle** (จากคะแนนความเชื่อ + exploration)
+- การให้คะแนน: [["wish_cycle", 0.555], ["cross_ask", 0.499], ["department_scouts", 0.36], ["storefront_rebuild", 0.301], ["revenue_autopilot", 0.28]]
 
 ## ผลที่วัดได้
 - delta ของ `qa`: **+0**

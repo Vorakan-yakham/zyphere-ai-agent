@@ -4,7 +4,7 @@ KEEP=17 · FIX=1 · UNKNOWN=0
 
 | ด้าน | ผล | หลักฐาน | ผู้ตรวจ |
 |---|---|---|---|
-| backend /api/health | KEEP | HTTP 200 {"ok": true, "name": "zyphere", "version": 27, "build": {"time_utc": "2027-01-01 | นักตรวจสอบระบบ |
+| backend /api/health | KEEP | HTTP 200 {"ok": true, "name": "zyphere", "version": 27, "build": {"time_utc": "2027-01-02 | นักตรวจสอบระบบ |
 | backend /api/brain/status | KEEP | HTTP 200 {"ok": true, "providers": ["groq", "openrouter", "gemini", "hf"], "enabled": tru | นักตรวจสอบระบบ |
 | backend /api/council/autonomous/status | KEEP | HTTP 200 {"ok": true, "busy": false, "last": null, "departments": 6, "note": "แต่ละแผนกเร | นักตรวจสอบระบบ |
 | backend /api/supervisors/status | KEEP | HTTP 200 {"ok": true, "count": 10, "rounds": 0, "last": [], "log": []} | นักตรวจสอบระบบ |
