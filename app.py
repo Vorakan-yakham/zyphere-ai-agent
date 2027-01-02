@@ -7939,6 +7939,11 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/self-dev/run":
             # One autonomous self-development pass (no user prompt needed). Safe: no code deploy.
+            body = {}
+            try:
+                body = read_json_body(self) or {}
+            except Exception:
+                body = {}
             report = {"ok": True, "steps": [], "t": int(time.time())}
             try:
                 # 1) detect weakest knowledge domain
