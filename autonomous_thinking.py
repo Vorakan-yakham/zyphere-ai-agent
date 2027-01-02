@@ -294,6 +294,17 @@ class AutonomousMind:
                     q = "หัวข้อนี้ยังความมั่นใจต่ำ (%s) ช่วยหาหลักฐานและสรุปใหม่: %s" % (conf, topic)
                 seeds.append({"topic": topic, "question": q, "priority": 4, "kind": "self_review"})
 
+        # 2.5) measurable scorecard gaps become self-generated improvement tasks
+        for a in (obs.get("improvement_actions") or [])[:4]:
+            if isinstance(a, dict):
+                area=_clip(a.get("area"),40); action=_clip(a.get("action"),200); pr=float(a.get("priority") or 3)
+            else:
+                area,action,pr="gap",_clip(a,200),3
+            if not action: continue
+            seeds.append({"topic": f"[improve:{area}] {action}"[:200],
+                          "question": f"วางแผนพัฒนาข้อบกพร่องนี้ให้ทำได้จริงและวัดผลได้: {action}. บอกขั้นตอน ข้อจำกัดจริง ตัวชี้วัดก่อน/หลัง",
+                          "priority": 6+pr, "kind": "self_improvement_gap"})
+
         # 3) proactive web/online discovery (no human chat required)
         for t in self._discover_online_topics()[:4]:
             if isinstance(t, dict):
