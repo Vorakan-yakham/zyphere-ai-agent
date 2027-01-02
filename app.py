@@ -39,6 +39,27 @@ from io import BytesIO
 import requests
 from bs4 import BeautifulSoup
 
+# --- simple .env loader (no secrets in code; .env is local-only) ---
+def _load_dotenv_file(path):
+    try:
+        if not os.path.exists(path):
+            return 0
+        n=0
+        for raw in open(path, "r", encoding="utf-8", errors="ignore"):
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k,v = line.split("=",1)
+            k=k.strip().lstrip("﻿")
+            v=v.strip().strip('"').strip("'")
+            if k and (k not in os.environ or os.environ.get(k,"")==""):
+                os.environ[k]=v; n+=1
+        return n
+    except Exception:
+        return 0
+
+_load_dotenv_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
 try:
     import edge_tts
 except ImportError:
@@ -9222,10 +9243,13 @@ def main():
 
     `python app.py` is the documented Render start command, so this entrypoint
     must exist; otherwise the app looks deployed but serves nothing.
-    Background loops are opt-in except the offline autonomous mind, which is
-    enabled by AUTONOMOUS_THINKING (default on).
+    Autonomous self-development defaults ON for local/in-house mode (can disable with env).
     """
     os.chdir(BASE_DIR)
+    # one-time local autonomy defaults (set only when not explicitly configured)
+    for _k,_v in [("AUTONOMOUS_THINKING","1"),("WORLD_LEARNING","1"),("ZY_BRAIN_ONLY","1")]:
+        if os.environ.get(_k) is None or str(os.environ.get(_k)).strip()=="":
+            os.environ[_k]=_v
     try:
         if AUTO_MIND and AUTO_MIND.enabled:
             started = AUTO_MIND.start()
