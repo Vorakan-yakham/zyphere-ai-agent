@@ -6595,6 +6595,16 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/image/edit":
             # in-house editable layer project update (no Gemini required)
+            if body.get("project_id") and (body.get("instruction") or body.get("command") or body.get("edit")):
+                try:
+                    import design_studio as _ds
+                    ins = str(body.get("instruction") or body.get("command") or body.get("edit") or "")
+                    patch = body.get("patch") if isinstance(body.get("patch"), dict) else None
+                    res = _ds.apply_instruction(str(body.get("project_id")), ins, patch=patch)
+                    self._send_json(200 if res.get("ok") else 400, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": _clip(str(e), 200)})
+                return
             if body.get("project_id") and (body.get("layers") or body.get("patch") or body.get("size") or body.get("name")):
                 try:
                     import design_studio as _ds
