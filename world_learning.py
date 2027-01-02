@@ -157,6 +157,10 @@ class WorldLearner:
             return out
         qen=str(row.get("query_en") or faculty)
         qth=str(row.get("query_th") or faculty)
+        # For practical graphics/video domains, also collect direct reference pages.
+        if faculty == "กราฟิกคอมพิวเตอร์-3D-วีดีโอเสมือนจริง":
+            out.extend(self._wikipedia_search("Blender 3D computer graphics rendering", faculty, limit=2))
+            out.extend(self._wikipedia_search("Physically based rendering computer graphics", faculty, limit=1))
         out.extend(self._wikipedia_search(qen, faculty, limit=2))
         for it in self._fetch_openalex(qen, limit=2):
             it["faculty"]=faculty; out.append(it)
