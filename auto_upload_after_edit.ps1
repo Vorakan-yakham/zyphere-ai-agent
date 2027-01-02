@@ -30,6 +30,7 @@ param(
   "zy_brain.py",
   "world_knowledge_map.py",
   "design_studio.py",
+  "jarvis_scorecard.py",
     "index.html",
     "EVAL_HARNESS.md",
     "auto_upload_after_edit.ps1",
