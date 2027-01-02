@@ -5322,11 +5322,21 @@ class Handler(SimpleHTTPRequestHandler):
                             else {"ok": False, "error": "unavailable"})
             return
         if u.path == "/api/image/studio/status":
-            self._send_json(200, {"ok": True, "engine": "Innovation",
+            try:
+                import design_studio as _ds
+                self._send_json(200, _ds.status())
+            except Exception:
+                self._send_json(200, {"ok": True, "engine": "Innovation",
                                   "capability": "design composition (PIL)",
                                   "generative_diffusion": False,
                                   "font": "Noto Sans Thai (free, cached)",
                                   "media_dir": "/media/"})
+            return
+        if u.path == "/api/design/project/get":
+            import design_studio as _ds
+            pid = str((urllib.parse.parse_qs(u.query).get("id") or [""])[0])
+            pr=_ds.load_project(pid)
+            self._send_json(200 if pr else 404, pr or {"ok":False,"error":"not found"})
             return
         if u.path == "/api/research/projects":
             self._send_json(200, RP.list() if RP
@@ -6565,468 +6575,57 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/jarvis/presence":
             self._send_json(200, JARVIS.presence_note() if JARVIS else {"ok": False, "error": "unavailable"})
             return
-        if u.path == "/api/nano-banana/status":
-            import nano_banana as _nb
-            self._send_json(200, dict(_nb.status(), version=27))
-            return
-        if u.path == "/api/health":
-            def _provider_status():
-                out = {"configured": [], "local": False, "ollama_url": bool(os.environ.get("OLLAMA_URL", "").strip())}
-                try:
-                    from brain_ensemble import load_keys, MODELS
-                    ks = load_keys()
-                    out["configured"] = sorted(list(ks.keys()))
-                    out["local"] = "ollama" in ks
-                    out["models"] = {k: (MODELS.get(k) or [])[:2] for k in out["configured"]}
-                except Exception:
-                    out["configured"] = [k for k in ["groq","openrouter","gemini","ollama"] if os.environ.get((k.upper()+"_API_KEY") if k!="ollama" else "OLLAMA_URL")]
-                return out
-            prov = _provider_status()
-            status = {
-                "ok": True,
-                "name": "zyphere",
-                "version": 27,
-                "build": {
-                    "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                    "python": platform.python_version(),
-                },
-                "features": ["search", "fetch", "memory", "tts", "images", "video", "learn", "knowledge", "watch", "briefing", "backup", "restore", "remote_kv", "stt", "critique", "feedback", "languages", "craft", "goals", "one_shot_task", "book_reader", "longform_writing", "self_brain", "web_evidence", "status"],
-                "web_evidence": {"ok": bool(EXT_KNOWLEDGE), "fresh_query_detection": True, "sources_in_response": bool(EXT_KNOWLEDGE)},
-                "image_sources": ["openverse", "wikimedia", "pexels", "pixabay", "unsplash"],
-                "video": bool(Image and FFMPEG),
-                "knowledge_count": knowledge_count(),
-                "watch_count": len(load_watch().get("topics") or []),
-                "tts": {"server_engine": "edge-tts" if edge_tts else "browser-only", "browser_fallback": True},
-                "book_reader": {"ok": True, "read_aloud": True, "preview": "/api/book/preview", "typeset": "/api/book/typeset"},
-                "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False, "error": "unavailable"},
-                "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False, "error": "unavailable"},
-                "autonomous": AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"},
-                "providers": prov,
-                "storage": {
-                    "remote": remote_enabled(),
-                    "backup_token": bool(os.environ.get("BACKUP_TOKEN", "").strip()),
-                },
-                "learning": {
-                    "topics": len(CURRICULUM),
-                    "server_llm": bool(prov.get("configured")),
-                },
-            }
-            self._send_json(200, status)
-            return
-        if u.path == "/api/status":
-            # lightweight transparency endpoint for UI/ops
-            prov = {}
+        if u.path == "/api/design/studio/status":
             try:
-                from brain_ensemble import load_keys, MODELS
-                ks = load_keys()
-                prov = {"configured": sorted(list(ks.keys())), "models": {k:(MODELS.get(k) or [])[:2] for k in ks.keys()}, "ollama_url_set": bool(os.environ.get("OLLAMA_URL","").strip())}
-            except Exception:
-                prov = {"configured": [], "models": {}, "ollama_url_set": bool(os.environ.get("OLLAMA_URL","").strip())}
-            self._send_json(200, {
-                "ok": True,
-                "name": "zyphere",
-                "version": 27,
-                "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                "providers": prov,
-                "features": {"self_brain": bool(SELF_BRAIN), "autonomous": bool(AUTO_MIND), "tech_radar": bool(TECH_RADAR), "one_shot": bool(ONE_SHOT), "external_knowledge": bool(EXT_KNOWLEDGE), "zy_brain": bool('ZY_BRAIN' in globals() and ZY_BRAIN)},
-                "web_evidence": {"ok": bool(EXT_KNOWLEDGE), "fresh_query_detection": True, "sources_in_response": bool(EXT_KNOWLEDGE)},
-                "one_shot": ONE_SHOT.status() if ONE_SHOT else {"ok": False},
-                "self_brain": SELF_BRAIN.status() if SELF_BRAIN else {"ok": False},
-                "zy_brain": ZY_BRAIN.status() if ('ZY_BRAIN' in globals() and ZY_BRAIN) else {"ok": False, "error": "unavailable"},
-                "autonomous": {"enabled": bool(AUTO_MIND and AUTO_MIND.enabled)} if AUTO_MIND else {"enabled": False},
-                "world_learning": WORLD_LEARN.status() if ('WORLD_LEARN' in globals() and WORLD_LEARN) else {"ok": False, "enabled": False},
-            })
-            return
-        return super().do_GET()
-
-    def do_POST(self):
-        if not _rate_ok(self):
-            self._send_json(429, {"ok": False, "error": "too many requests"})
-            return
-        u = urllib.parse.urlparse(self.path)
-        try:
-            length = int(self.headers.get("Content-Length", "0") or 0)
-        except Exception:
-            length = 0
-        if length > (8_000_000 if u.path == "/api/restore" else 300_000):
-            self._send_json(413, {"ok": False, "error": "payload too large"})
-            return
-        raw = self.rfile.read(length) if length > 0 else b"{}"
-        try:
-            body = json.loads(raw.decode("utf-8") or "{}")
-        except Exception:
-            body = {}
-        if not isinstance(body, dict):
-            body = {}
-        if u.path == "/api/backup/github/run":
-            if not GH_BACKUP:
-                self._send_json(400, {"ok": False, "error": "unavailable"})
-                return
-            files = body.get("files") or []
-            if files:
-                res = GH_BACKUP.backup(files)
-            else:
-                # No explicit files: backup core Zyphere data (memory/knowledge/learning/watch).
-                res = GH_BACKUP.backup_core(reason="manual")
-            self._send_json(200 if (res.get("ok") or res.get("partial")) else 400, res)
-            return
-        if u.path == "/api/self-brain/remember":
-            if not SELF_BRAIN:
-                self._send_json(503, {"ok": False, "error": "unavailable"})
-                return
-            res = SELF_BRAIN.remember_experience(
-                kind=body.get("kind") or "lesson",
-                title=body.get("title") or body.get("topic") or "",
-                lesson=body.get("lesson") or body.get("summary") or body.get("text") or "",
-                outcome=body.get("outcome") or "unknown",
-                source=body.get("source") or "manual",
-                evidence=body.get("evidence") or [],
-                confidence=float(body.get("confidence") or 0.7),
-                meta=body.get("meta") if isinstance(body.get("meta"), dict) else {},
-            )
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/self-brain/message":
-            if not SELF_BRAIN:
-                self._send_json(503, {"ok": False, "error": "unavailable"})
-                return
-            res = SELF_BRAIN.post_agent_message(
-                from_agent=body.get("from") or "user",
-                to_agent=body.get("to") or "zyphere-agent",
-                message=body.get("message") or body.get("text") or "",
-                channel=body.get("channel") or "local",
-                meta=body.get("meta") if isinstance(body.get("meta"), dict) else {},
-            )
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/self-brain/improve":
-            # Self-improvement loop: evaluate -> record -> distill lesson (no external secrets).
-            if not SELF_BRAIN:
-                self._send_json(503, {"ok": False, "error": "unavailable"})
-                return
-            eval_res = EVAL_HARNESS.run(include_llm=bool(body.get("include_llm"))) if EVAL_HARNESS else {"ok": False, "error": "eval unavailable"}
-            rec = SELF_BRAIN.record_eval(eval_res) if isinstance(eval_res, dict) else {"ok": False}
-            # distill actionable next step
-            gaps = []
-            if isinstance(eval_res, dict):
-                for t in (eval_res.get("tests") or []):
-                    if not t.get("passed"):
-                        gaps.append(str(t.get("name") or "test"))
-            lesson = "All eval tests passed." if not gaps else ("Improve failing areas: " + ", ".join(gaps[:8]))
-            SELF_BRAIN.remember_experience(
-                kind="self_improve",
-                title="Self-improvement cycle",
-                lesson=lesson,
-                outcome="pass" if not gaps else "needs_work",
-                source="self_improve",
-                confidence=0.95,
-                meta={"gaps": gaps[:20], "score": eval_res.get("capability_score") if isinstance(eval_res, dict) else None}
-            )
-            self._send_json(200, {"ok": True, "eval": eval_res, "record": rec, "gaps": gaps, "status": SELF_BRAIN.status()})
-            return
-        if u.path == "/api/book/typeset":
-            res, err = _book_typeset_html(body)
-            if not res:
-                self._send_json(400, {"ok": False, "error": err or "typeset failed"})
-                return
-            self._send_json(200, res)
-            return
-        if u.path == "/api/ebook/create":
-            chapters = body.get("chapters") or [{"title": "หลักการสำคัญ", "body": " study และสรุปจากแหล่งสาธารณะด้วยตนเอง"},
-                                                {"title": "วิธีนำไปใช้", "body": "ลองทำจริง วัดผล ปรับปรุง"},
-                                                {"title": "ข้อควรระวัง", "body": "ตรวจแหล่งต้นฉบับก่อนเชื่อถือ"}]
-            res = EBOOK.create(str(body.get("title") or ""), chapters,
-                               int(body.get("price") or 199), str(body.get("category") or "Self-Help"),
-                               int(body.get("demand_score") or 0)) if EBOOK else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/autopost/publish":
-            res = AUTOPOST.publish(str(body.get("platform") or ""), str(body.get("title") or ""),
-                                   str(body.get("body") or ""), str(body.get("url") or ""),
-                                   int(body.get("price") or 0)) if AUTOPOST else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/race/start":
-            scholars = SCHOLAR_INCOME.list_catalog()[:46] if SCHOLAR_INCOME else []
-            res = RACE.start(scholars) if RACE else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
-            return
-        if u.path == "/api/race/blocker":
-            res = RACE.report_blocker(str(body.get("scholar") or ""), str(body.get("blocker") or ""),
-                                      str(body.get("detail") or "")) if RACE else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
-            return
-        if u.path == "/api/race/it-help":
-            res = RACE.it_help() if RACE else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
-            return
-        if u.path == "/api/council/learn":
-            def _research(field, name):
-                if RESEARCH:
-                    res, _ = RESEARCH.search(field or name, 1)
-                    return {"result": "; ".join(str(r.get("title", ""))[:90] for r in res[:2])}
-                return {"result": ""}
-            def _review(text):
-                if SAFETY:
-                    d = SAFETY.evaluate(str(text), "review")
-                    return d.get("decision", "ok")
-                return "ok"
-            scholars = SCHOLAR_INCOME.list_catalog()[:46] if SCHOLAR_INCOME else []
-            res = COUNCIL.learn_round(scholars, _research, _review) if COUNCIL else {"ok": False, "error": "unavailable"}
-            self._send_json(200, {"ok": True, "learned": len(res.get("results", []))})
-            return
-        if u.path == "/api/council/nag":
-            scholars = SCHOLAR_INCOME.list_catalog()[:46] if SCHOLAR_INCOME else {}
-            res = COUNCIL.chief_nag(scholars) if COUNCIL else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
-            return
-        if u.path == "/api/council/cycle":
-            def _ask(name, field, q):
-                if RESEARCH:
-                    res, _ = RESEARCH.search(field or name, 1)
-                    return "; ".join(str(r.get("title", ""))[:80] for r in res[:2]) or "ต้องการข้อมูลเพิ่ม"
-                return "ต้องการข้อมูลเพิ่ม"
-            scholars = SCHOLAR_INCOME.list_catalog()[:46] if SCHOLAR_INCOME else []
-            res = COUNCIL.auto_cycle(scholars, _ask) if COUNCIL else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
-            return
-        if u.path == "/api/chief/run":
-            st = {"knowledge": len(load_knowledge().get("items") or []),
-                  "products": SCHOLAR_INCOME.stats().get("products", 0) if SCHOLAR_INCOME else 0,
-                  "graduates": ACADEMY.stats().get("graduated", 0) if ACADEMY else 0,
-                  "launches": LAUNCHPAD.stats().get("kits", 0) if LAUNCHPAD else 0,
-                  "orders": SHOP.stats().get("orders", 0) if SHOP else 0,
-                  "remote": remote_enabled()}
-            def _dispatch(action, state):
-                if action == "study_scholars" and SCHOLAR_INCOME:
-                    r = SCHOLAR_INCOME.study_all(None)
-                    if r.get("ok") and SHOP:
-                        for p in r.get("products", [])[:12]:
-                            try:
-                                SHOP.list_product(p["product"], p["price"], "", p["scholar"], p["category"])
-                            except Exception:
-                                pass
-                    return r
-                if action == "enroll_academy" and ACADEMY and SCHOLAR_INCOME:
-                    return ACADEMY.enroll(SCHOLAR_INCOME.list_catalog(), LAUNCHPAD)
-                if action == "launch_marketplace" and LAUNCHPAD and SCHOLAR_INCOME:
-                    return LAUNCHPAD.scholar_launch(SCHOLAR_INCOME.list_catalog()[:46], OTPASSIST)
-                if action == "self_improve" and SI:
-                    r = SI.cycle()
-                    return {"ok": True, "departments": r.get("departments"),
-                            "improved": sum(1 for x in r.get("results", []) if x.get("improved"))}
-                if action == "research_more":
-                    return {"ok": True, "note": "หัวหน้าสั่งขยายความรู้ — ผ่าน self_improve แล้ว"}
-                return {"ok": False, "error": "no handler"}
-            res = CHIEF.run_cycle(st, _dispatch) if CHIEF else {"ok": False, "error": "unavailable"}
-            if CHIEF and remote_enabled():
-                remote_push("chief", CHIEF.snapshot())
-            self._send_json(200, res)
-            return
-        if u.path == "/api/academy/enroll":
-            scholars = SCHOLAR_INCOME.list_catalog()[:46] if SCHOLAR_INCOME else []
-            res = ACADEMY.enroll(scholars, LAUNCHPAD) if ACADEMY else {"ok": False, "error": "unavailable"}
-            self._send_json(200, {"ok": True, "graduated": res.get("graduated", 0)})
-            return
-        if u.path == "/api/marketplace/launch":
-            prods = SCHOLAR_INCOME.list_catalog()[:46] if SCHOLAR_INCOME else []
-            res = LAUNCHPAD.scholar_launch(prods, OTPASSIST) if LAUNCHPAD else {"ok": False, "error": "unavailable"}
-            self._send_json(200, {"ok": True, "launches": res.get("launches", 0)})
-            return
-        if u.path == "/api/scholar-income/study":
-            # Light: build drafts locally, list a few, no heavy remote push here.
-            res = SCHOLAR_INCOME.study_all(None) if SCHOLAR_INCOME else {"ok": False, "error": "unavailable"}
-            if res.get("ok") and SHOP:
-                for p in res.get("products", [])[:12]:
-                    try:
-                        SHOP.list_product(p["product"], p["price"], "", p["scholar"], p["category"])
-                    except Exception:
-                        pass
-            self._send_json(200, {"ok": True, "studied": res.get("studied", 0),
-                                  "potential": res.get("potential_revenue", 0)})
-            return
-        if u.path == "/api/scholars/convene":
-            def _research(query):
-                if RESEARCH:
-                    res, _ = RESEARCH.search(query, 1)
-                    return {"result": "; ".join(str(r.get("title", ""))[:100] for r in res[:3]) or "ไม่พบแหล่ง"}
-                return {"result": "ไม่มี research engine"}
-            res = SCHOLARS.convene(str(body.get("question") or ""), _research) if SCHOLARS else {"ok": False, "error": "unavailable"}
-            if res.get("ok") and remote_enabled():
-                remote_push("scholars", SCHOLARS.snapshot())
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/org/plan":
-            res = ORG.plan(str(body.get("mission") or "")) if ORG else {"ok": False, "error": "unavailable"}
-            if res.get("ok") and remote_enabled():
-                remote_push("agents", ORG.snapshot())
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/org/run":
-            state = {"research": lambda t: (INCOME.channels() if False else
-                       (str(RESEARCH.library())[:400] if RESEARCH else "no data")),
-                     "concept": lambda t: (CONCEPT.explore(str(t).replace("ตีความ/สรุป/ขยายแขนง ", "")) if CONCEPT else {}),
-                     "work": lambda t: (WORKS.produce(str(t)[:160]) if WORKS else {}),
-                     "review": lambda t: (SAFETY.evaluate(str(t)) if SAFETY else {}),
-                     "market": lambda t: (MARKET.analyze(str(t).replace("หาตลาด+เขียน listing ", "")) if MARKET else {})}
-            res = ORG.run(str(body.get("id") or ""), state) if ORG else {"ok": False, "error": "unavailable"}
-            if res.get("ok") and remote_enabled():
-                remote_push("agents", ORG.snapshot())
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/transcribe":
-            key = os.environ.get("GROQ_API_KEY", "").strip() or str(body.get("key") or "").strip()
-            if not key:
-                self._send_json(400, {"ok": False, "error": "ต้องใส่คีย์ Groq ในหน้าตั้งค่าเว็บ"})
-                return
-            try:
-                raw = base64.b64decode(str(body.get("data") or ""), validate=True)
-            except Exception:
-                self._send_json(400, {"ok": False, "error": "ข้อมูลเสียงไม่ถูกต้อง"})
-                return
-            if len(raw) > 12_000_000:
-                self._send_json(413, {"ok": False, "error": "ไฟล์เสียงใหญ่เกิน 12MB"})
-                return
-            try:
-                r = requests.post("https://api.groq.com/openai/v1/audio/transcriptions", headers={"Authorization": "Bearer " + key}, data={"model": "whisper-large-v3-turbo"}, files={"file": (_clip(str(body.get("name") or "audio.mp3"), 80), raw, "application/octet-stream")}, timeout=90)
-                if not r.ok:
-                    raise RuntimeError(_clip(r.text, 300))
-                text = str((r.json() or {}).get("text") or "").strip()
-                if not text:
-                    raise RuntimeError("ไม่พบข้อความในเสียง")
-                self._send_json(200, {"ok": True, "text": text, "engine": "groq-whisper"})
+                import design_studio as _ds
+                self._send_json(200, _ds.status())
             except Exception as e:
-                self._send_json(400, {"ok": False, "error": _clip(str(e), 300)})
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
             return
-        if u.path == "/api/users/register":
-            r = USERS.register(body.get("email"), body.get("password"), body.get("name")) if USERS else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if r.get("ok") else 400, r)
-            return
-        if u.path == "/api/users/login":
-            r = USERS.login(body.get("email"), body.get("password")) if USERS else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if r.get("ok") else 401, r)
-            return
-        if u.path == "/api/users/delete":
-            tok = str(body.get("token") or "")
-            sess = USERS.session(tok) if USERS else None
-            if not sess:
-                self._send_json(401, {"ok": False, "error": "unauthorized"})
-                return
-            email = sess["email"]
-            if email == "vorayakham@gmail.com":
-                self._send_json(400, {"ok": False, "error": "ไม่สามารถลบบัญชีเจ้าของระบบ"})
-                return
-            with USERS.lock:
-                USERS.users.pop(email, None)
-                for k in [k for k, v in USERS.sessions.items() if v.get("email") == email]:
-                    USERS.sessions.pop(k, None)
-                USERS.save()
-            self._send_json(200, {"ok": True, "deleted": email})
-            return
-        if u.path == "/api/users/feedback":
-            email = str(body.get("email") or "guest")
-            r = USERS.add_feedback(email, body.get("kind"), body.get("text")) if USERS else {"ok": False}
-            self._send_json(200, r)
-            return
-        if u.path == "/api/billing/order":
-            o = BILLING.create_order(body.get("email"), body.get("plan"), body.get("ref")) if BILLING else {"ok": False}
-            self._send_json(200, o)
-            return
-        if u.path == "/api/otp/notify":
-            res = OTPASSIST.notify(str(body.get("id") or ""), str(body.get("channel") or "auto"),
-                                   str(body.get("to") or ""), str(body.get("subject") or ""),
-                                   str(body.get("message") or "")) if OTPASSIST else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
-            return
-        if u.path == "/api/mail/send":
-            tok = None; refresh = None
+        if u.path == "/api/design/studio/status":
             try:
-                mt = json.load(open(os.path.join(DATA_DIR, "gmail_token.json"), encoding="utf-8"))
-                tok, refresh = mt.get("access_token"), mt.get("refresh_token")
-            except Exception:
-                pass
-            # build money report and send via Gmail OAuth
-            data = {"products": (CODEFORGE.list_products() if CODEFORGE else []),
-                    "channels": [c["name"] for c in (MARKET.list_plans()[0].get("channels", []) if MARKET and MARKET.list_plans() else [])],
-                    "otp": OTPASSIST.pending() if OTPASSIST else [],
-                    "help": HELP.pending() if HELP else [],
-                    "revenue": INCOME.stats().get("earned_reported", 0) if INCOME else 0,
-                    "assets": INCOME.stats().get("assets_ready", 0) if INCOME else 0,
-                    "orders": SHOP.stats().get("orders", 0) if SHOP else 0}
-            bodytxt = REPORT.build(data) if REPORT else "Zyphere report"
-            to = str(body.get("to") or "vorayakham@gmail.com")
-            res = GMAIL_OAUTH.send(to, "Zyphere — รายงานหาเงิน", bodytxt, tok, refresh) if GMAIL_OAUTH else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/report/send":
-            data = {"products": (CODEFORGE.list_products() if CODEFORGE else []),
-                    "channels": [c["name"] for c in (MARKET.list_plans()[0].get("channels", []) if MARKET and MARKET.list_plans() else [])],
-                    "otp": OTPASSIST.pending() if OTPASSIST else [],
-                    "help": HELP.pending() if HELP else [],
-                    "revenue": INCOME.stats().get("earned_reported", 0) if INCOME else 0,
-                    "assets": INCOME.stats().get("assets_ready", 0) if INCOME else 0,
-                    "orders": SHOP.stats().get("orders", 0) if SHOP else 0}
-            res = REPORT.send(str(body.get("to") or ""), data, str(body.get("subject") or "")) if REPORT else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
-            return
-        if u.path == "/api/store/order":
-            ut = str(body.get("user_token") or "")
-            me = USERS.me(ut) if (USERS and ut) else None
-            em = me.get("email", "") if me else str(body.get("email") or "")
-            by = me.get("email", "") if me else str(body.get("buyer") or "")
-            res = STORE.create_order(str(body.get("product") or ""), int(body.get("amount") or 0),
-                                     by, em) if STORE else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/store/submit":
-            # Buyer submits transfer reference (no auto bank verification)
-            res = STORE.submit_payment(str(body.get("order_id") or ""), str(body.get("ref") or ""),
-                                       str(body.get("token") or "")) if STORE else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/creative/direct":
-            res = CD.direct(str(body.get("title") or "Zyphere"),
-                            str(body.get("subtitle") or ""),
-                            str(body.get("kind") or "poster"),
-                            int(body.get("variants") or 3)) if CD \
-                else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/creative/rate":
-            res = CD.rate(str(body.get("url") or ""),
-                          int(body.get("score") or 0),
-                          str(body.get("note") or "")) if CD \
-                else {"ok": False, "error": "unavailable"}
-            self._send_json(200, res)
+                import design_studio as _ds
+                self._send_json(200, _ds.status())
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
             return
         if u.path == "/api/nano-banana/status":
             import nano_banana as _nb
             self._send_json(200, dict(_nb.status(), version=27))
             return
         if u.path == "/api/image/edit":
+            # in-house editable layer project update (no Gemini required)
+            if body.get("project_id") and (body.get("layers") or body.get("patch") or body.get("size") or body.get("name")):
+                try:
+                    import design_studio as _ds
+                    patch = body.get("patch") if isinstance(body.get("patch"), dict) else {}
+                    if isinstance(body.get("layers"), list): patch["layers"] = body.get("layers")
+                    if isinstance(body.get("size"), dict): patch["size"] = body.get("size")
+                    if body.get("name"): patch["name"] = body.get("name")
+                    res = _ds.update_project(str(body.get("project_id")), patch)
+                    self._send_json(200 if res.get("ok") else 400, res)
+                except Exception as e:
+                    self._send_json(400, {"ok": False, "error": _clip(str(e), 200)})
+                return
             import nano_banana as _nb
             _st = _nb.status()
             if not _st["configured"]:
                 self._send_json(503, {"ok": False, "engine": "gemini_nano_banana",
                                       "configured": False, "version": 27,
-                                      "error": "ยังไม่ได้ตั้งค่า GEMINI_API_KEY — ตั้งใน Environment (Render/local) เพื่อเปิดใช้ Nano Banana สำหรับสร้าง/ตัดต่อภาพระดับกราฟฟิก"})
+                                      "error": "ยังไม่ได้ตั้ง GEMINI_API_KEY (external Gemini). ถ้าต้องการแก้แบบในบ้านให้ส่ง project_id + layers มาที่ /api/image/edit"})
                 return
             try:
                 _sid = str(body.get("session") or self.client_address[0])
                 _prev = str(body.get("previous_interaction_id") or "") or _nb.recall(_sid)
                 _image = body.get("image") or body.get("image_url") or ""
                 if not _image and not _prev:
-                    self._send_json(400, {"ok": False, "error": "ต้องแนบภาพ (image) หรือระบุ previous_interaction_id"})
+                    self._send_json(400, {"ok": False, "error": "ส่ง image หรือ previous_interaction_id หรือ project_id+layers"})
                     return
-                _res = _nb.edit(str(body.get("prompt") or ""), image=_image if _image else None,
-                                previous_interaction_id=_prev,
-                                aspect_ratio=str(body.get("aspect_ratio") or ""),
-                                image_size=str(body.get("image_size") or ""),
-                                background=str(body.get("background") or ""),
-                                layers=int(body.get("layers") or 0),
-                                use_search=bool(body.get("use_search")),
-                                session_key=_sid)
-                self._send_json(200 if _res.get("ok") else 400, dict(_res, version=27))
+                res = _nb.edit(str(body.get("prompt") or ""), image=_image, previous_interaction_id=_prev,
+                               aspect_ratio=str(body.get("aspect_ratio") or ""), image_size=str(body.get("image_size") or ""),
+                               background=str(body.get("background") or ""), layers=int(body.get("layers") or 0),
+                               use_search=bool(body.get("use_search")), session_key=_sid)
+                self._send_json(200 if res.get("ok") else 400, dict(res, version=27))
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": _clip(str(e), 200)})
             return
@@ -7034,11 +6633,12 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 prompt = str(body.get("prompt") or ((str(body.get("title") or "Zyphere") + " " + str(body.get("subtitle") or "")).strip()) or "Zyphere")
                 mode = str(body.get("mode") or "").lower().strip()
-                wants_photo = (mode == "photo") or bool(re.search(r"(ภาพถ่ายจริง|รูปถ่ายจริง|ภาพจริง|รูปจริง|ถ่ายภาพ|real\s*photo|photograph|stock\s*photo)", prompt, re.I))
-                wants_composite = (mode == "composite") or bool(re.search(r"(photoshop|โฟโต้ช็อป|เลเยอร์|layer|คอมโพสิต|composite|รวมภาพ|ซ้อนภาพ|วางภาพ|ตัดต่อภาพ|blend|overlay|mask|หลายแหล่ง|หลายภาพ|stock|openverse|wikimedia)", prompt, re.I))
+                wants_photo = (mode == "photo") or bool(re.search(r"(???????????|???????????|???????|???????|???????|real\s*photo|photograph|stock\s*photo)", prompt, re.I))
+                wants_composite = (mode == "composite") or bool(re.search(r"(photoshop|?????????|???????|layer|????????|composite|??????|???????|??????|?????????|blend|overlay|mask|?????????|???????|stock|openverse|wikimedia)", prompt, re.I))
+                wants_design = (mode in ("design", "layout", "poster", "vector", "svg")) or bool(re.search(r"(ออกแบบ|โปสเตอร์|เลย์เอาต์|โลโก้|แบนเนอร์|layout|poster|logo|banner|svg|vector|illustrator|แก้เลเยอร์|ปรับเลเยอร์)", prompt, re.I))
                 import nano_banana as _nb
                 _nb_explicit = mode in ("nano_banana", "gemini", "edit", "retouch")
-                _nb_auto = _nb.available() and mode not in ("in_house", "composite", "photo") and not wants_photo and not wants_composite
+                _nb_auto = _nb.available() and mode not in ("in_house", "composite", "photo", "design", "layout", "poster", "vector", "svg") and not wants_photo and not wants_composite and not wants_design
                 if (_nb_explicit or _nb_auto) and mode != "photo":
                     _src = body.get("image") or body.get("image_url") or None
                     res = _nb.edit(prompt, image=_src,
@@ -7068,6 +6668,15 @@ class Handler(SimpleHTTPRequestHandler):
                     res["engine"] = "zyphere_compositor_v1"
                     res["generative_diffusion"] = False
                     res["note"] = "In-house Photoshop-like layer compositor (not Adobe Photoshop). Uses web image sources with attribution when available."
+                elif wants_design or mode == "design":
+                    import design_studio as _ds
+                    sz = body.get("size") or {}
+                    w = max(256, min(1920, int(sz.get("w") or 1280)))
+                    h = max(256, min(1920, int(sz.get("h") or 720)))
+                    res = _ds.create(prompt, size=(w, h), title=body.get("title"), subtitle=body.get("subtitle"))
+                    res = dict(res or {})
+                    res.setdefault("ok", True)
+                    res["generative_diffusion"] = False
                 else:
                     import own_image_lab
                     res = own_image_lab.generate(prompt, apply=True)
