@@ -366,10 +366,52 @@ try:
             pass
         return saved
 
+    def _zy_autonomous_improve(payload):
+        """Auto-improve when autonomous thought is weak: learn gap + collect world evidence + train brain.
+        No external LLM required. No auto code deploy."""
+        p = payload if isinstance(payload, dict) else {}
+        out = {"ok": True, "actions": []}
+        topic = _clip(p.get("topic") or p.get("question") or "autonomous_gap", 200)
+        question = _clip(p.get("question") or topic, 500)
+        reason = _clip(((p.get("critique") or {}).get("verdict") if isinstance(p.get("critique"), dict) else "") or "low_confidence", 120)
+        try:
+            if SELF_BRAIN:
+                SELF_BRAIN.remember_experience(
+                    kind="autonomous_gap", title=topic,
+                    lesson=_clip((p.get("answer") or "")[:600] + " | checks=" + str(p.get("checks") or []), 1000),
+                    outcome="needs_improvement", source="autonomous_thinking", confidence=float(p.get("confidence") or 0.0),
+                    evidence=[question], meta={"reason": reason, "department": p.get("department")}
+                )
+                out["actions"].append("self_brain_gap_logged")
+        except Exception as e:
+            out["actions"].append("self_brain_error:" + _clip(e, 120))
+        try:
+            if 'WORLD_LEARN' in globals() and WORLD_LEARN and hasattr(WORLD_LEARN, 'run_once'):
+                wl = WORLD_LEARN.run_once(limit=8, category=None)
+                out["world_learn"] = {"ok": bool(wl.get("ok")), "new": wl.get("new"), "learned": wl.get("learned")} if isinstance(wl, dict) else wl
+                out["actions"].append("world_learn")
+        except Exception as e:
+            out["actions"].append("world_learn_error:" + _clip(e, 120))
+        try:
+            if 'ZY_BRAIN' in globals() and ZY_BRAIN and hasattr(ZY_BRAIN, 'train'):
+                tr = ZY_BRAIN.train()
+                out["zy_brain_train"] = {"chunks": tr.get("chunks"), "vocab": tr.get("vocab")} if isinstance(tr, dict) else tr
+                out["actions"].append("zy_brain_train")
+        except Exception as e:
+            out["actions"].append("zy_brain_train_error:" + _clip(e, 120))
+        try:
+            if 'TECH_RADAR' in globals() and TECH_RADAR and hasattr(TECH_RADAR, 'run'):
+                trd = TECH_RADAR.run(limit=4)
+                out["tech_radar"] = {"ok": bool(trd.get("ok")), "new_count": trd.get("new_count")} if isinstance(trd, dict) else trd
+                out["actions"].append("tech_radar")
+        except Exception:
+            pass
+        return out
+
     AUTO_MIND = AutonomousMind(
         multi_agent=MULTI_AGENT, reasoning=ADV_REASON, knowledge=EXT_KNOWLEDGE,
         safety=SAFETY, observe_fn=_zy_autonomous_observe,
-        learn_fn=_zy_autonomous_learn,
+        learn_fn=_zy_autonomous_learn, improve_fn=_zy_autonomous_improve,
     )
 except Exception:
     AUTO_MIND = None
@@ -7830,22 +7872,35 @@ class Handler(SimpleHTTPRequestHandler):
             # Post-cycle self-eval record (verifiable) when cycle ran.
             try:
                 if isinstance(res, dict) and res.get("ok") and SELF_BRAIN:
+                    accepted_n = int(res.get("accepted") or 0)
+                    learned_n = len(res.get("learned") or [])
                     SELF_BRAIN.record_eval({
                         "question": "autonomous cycle " + str((res.get("department") or "")),
                         "answer": _clip(str((res.get("topics") or [""])[0] if res.get("topics") else (res.get("note") or "")), 200),
-                        "passed": int(res.get("accepted") or 0) > 0 or len(res.get("learned") or []) > 0,
-                        "score": int(res.get("accepted") or 0),
+                        "passed": accepted_n > 0 or learned_n > 0,
+                        "score": accepted_n,
                         "max_score": max(1, int(res.get("thoughts") or 0)),
+                        "critique": {"score": int((res.get("self_eval") or {}).get("accepted") or 0)},
                         "source": "autonomous_cycle",
-                        "meta": {"department": res.get("department"), "learned": len(res.get("learned") or []), "elapsed_ms": res.get("elapsed_ms"), "self_eval": res.get("self_eval")},
+                        "meta": {"learned": learned_n, "department": res.get("department")}
                     })
+                    # If this cycle found nothing useful, trigger self-improvement automatically (no user command).
+                    if (not (accepted_n > 0 or learned_n > 0)):
+                        try:
+                            if '_zy_autonomous_improve' in globals():
+                                res["auto_improve"] = _zy_autonomous_improve({
+                                    "topic": (res.get("topics") or ["autonomous cycle"])[0],
+                                    "question": "autonomous cycle produced low-value result",
+                                    "answer": res.get("note") or "",
+                                    "critique": {"verdict": "low_yield_cycle"},
+                                    "checks": ["increase evidence", "learn missing domain"],
+                                    "department": res.get("department"),
+                                    "confidence": 0.0,
+                                })
+                        except Exception as _aie:
+                            res["auto_improve"] = {"ok": False, "error": _clip(str(_aie), 160)}
             except Exception:
                 pass
-            self._send_json(200 if res.get("ok") else 400, res)
-            return
-        if u.path == "/api/autonomous/start":
-            res = AUTO_MIND.start() if AUTO_MIND else {"ok": False, "error": "unavailable"}
-            self._send_json(200 if res.get("ok") else 400, res)
             return
         if u.path == "/api/autonomous/stop":
             res = AUTO_MIND.stop() if AUTO_MIND else {"ok": False, "error": "unavailable"}
