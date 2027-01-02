@@ -6681,9 +6681,25 @@ class Handler(SimpleHTTPRequestHandler):
                 elif wants_design or mode == "design":
                     import design_studio as _ds
                     sz = body.get("size") or {}
-                    w = max(256, min(1920, int(sz.get("w") or 1280)))
-                    h = max(256, min(1920, int(sz.get("h") or 720)))
-                    res = _ds.create(prompt, size=(w, h), title=body.get("title"), subtitle=body.get("subtitle"))
+                    w = max(256, min(1920, int(sz.get("w") or (0 if body.get("template") else 1280))))
+                    h = max(256, min(1920, int(sz.get("h") or (0 if body.get("template") else 720))))
+                    size = None if (not body.get("size") and body.get("template")) else ((w,h) if (body.get("size") or not body.get("template")) else None)
+                    ref = body.get("reference_image") or body.get("reference") or body.get("image")
+                    if body.get("template") and not body.get("size"):
+                        # let template pick size
+                        res = _ds.create(prompt, size=(1280,720), title=body.get("title"), subtitle=body.get("subtitle"), template=str(body.get("template")), reference_image=ref)
+                    else:
+                        res = _ds.create(prompt, size=(w, h), title=body.get("title"), subtitle=body.get("subtitle"), template=(str(body.get("template")) if body.get("template") else None), reference_image=ref)
+                    # optional variants: pick best of N
+                    nvar = max(1, min(4, int(body.get("variants") or 1)))
+                    if nvar > 1:
+                        best = res
+                        for i in range(1, nvar):
+                            cand = _ds.create(prompt, size=((res.get('project') or {}).get('size') or {}).get('w', w) and (int(((res.get('project') or {}).get('size') or {}).get('w', w)), int(((res.get('project') or {}).get('size') or {}).get('h', h))) or (w,h), title=body.get("title"), subtitle=body.get("subtitle"), template=(str(body.get("template")) if body.get("template") else None))
+                            if float(((cand.get('quality') or {}).get('score') or 0)) > float(((best.get('quality') or {}).get('score') or 0)):
+                                best = cand
+                        best["variants_tried"] = nvar
+                        res = best
                     res = dict(res or {})
                     res.setdefault("ok", True)
                     res["generative_diffusion"] = False
