@@ -6206,6 +6206,24 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             self._send_json(200, ZY_BRAIN.status())
             return
+        if u.path == "/api/world-knowledge/map":
+            try:
+                import world_knowledge_map as _WKM
+                self._send_json(200, _WKM.build_map())
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
+            return
+        if u.path == "/api/world-knowledge/coverage":
+            try:
+                import world_knowledge_map as _WKM
+                kitems = (load_knowledge() or {}).get("items") or []
+                wstate = (WORLD_LEARN.state if ('WORLD_LEARN' in globals() and WORLD_LEARN) else {})
+                cov = _WKM.coverage(kitems, wstate)
+                cov["priority"] = _WKM.priority_faculties(cov, 5)
+                self._send_json(200, cov)
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": _clip(str(e), 200)})
+            return
         if u.path == "/api/world-learn/status":
             if not ('WORLD_LEARN' in globals() and WORLD_LEARN):
                 self._send_json(503, {"ok": False, "error": "unavailable"})
