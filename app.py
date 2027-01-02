@@ -311,6 +311,17 @@ try:
             obs["recent_questions"] = recent[-8:]
         except Exception:
             obs["recent_questions"] = []
+        # Jarvis scorecard gaps -> become self-generated improvement goals (honest, measurable)
+        try:
+            import jarvis_scorecard as _js, design_studio as _ds
+            ds_status = _ds.status()
+            ev = EVAL_HARNESS.status() if 'EVAL_HARNESS' in globals() and EVAL_HARNESS and hasattr(EVAL_HARNESS,'status') else {}
+            sc = _js.build(zy_brain=(ZY_BRAIN if 'ZY_BRAIN' in globals() else None), world=(WORLD_LEARN if 'WORLD_LEARN' in globals() else None),
+                           self_brain=(SELF_BRAIN if 'SELF_BRAIN' in globals() else None), design_status=ds_status, eval_status=ev if isinstance(ev,dict) else {})
+            obs["jarvis_scorecard"] = {"percent": sc.get("percent"), "failed": (sc.get("summary") or {}).get("failed")}
+            obs["improvement_actions"] = (sc.get("next_actions") or [])[:6]
+        except Exception:
+            obs["improvement_actions"] = []
         return obs
 
     def _zy_autonomous_learn(entry):
