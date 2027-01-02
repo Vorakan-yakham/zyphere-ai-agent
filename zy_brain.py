@@ -187,40 +187,51 @@ class ZyBrain:
     def collect_corpus(self, limit=4000):
         n = 0
         k = self._read_json(os.path.join(self.data_dir, "knowledge.json")) or {}
-        for it in self._as_list(k, "items")[:1000]:
+        for it in self._as_list(k, "items")[:1200]:
             if isinstance(it, dict):
                 txt = " ".join(str(it.get(x) or "") for x in ("topic", "summary", "content", "title"))
-                if self._add_chunk(txt, src="knowledge:" + str(it.get("source") or ""), topic=str(it.get("topic") or "")):
+                if self._add_chunk(txt, src="knowledge:" + str(it.get("source") or ""), topic=str(it.get("topic") or it.get("category") or "")):
                     n += 1
         b = self._read_json(os.path.join(self.data_dir, "brain.json")) or {}
-        for e in self._as_list(b, "episodes")[-600:]:
+        for e in self._as_list(b, "episodes")[-800:]:
             if isinstance(e, dict):
                 if self._add_chunk(str(e.get("text") or ""), src="brain_episode"):
                     n += 1
-        for fct in self._as_list(b, "facts")[-1000:]:
+        for fct in self._as_list(b, "facts")[-1200:]:
             if isinstance(fct, dict):
                 txt = " ".join(str(fct.get(x) or "") for x in ("s", "r", "o"))
                 if self._add_chunk(txt, src="brain_fact", topic=str(fct.get("s") or "")):
                     n += 1
         sb = self._read_json(os.path.join(self.data_dir, "self_brain", "experiences.json")) or []
-        for e in self._as_list(sb, "items", "experiences")[-500:]:
+        for e in self._as_list(sb, "items", "experiences")[-800:]:
             if isinstance(e, dict):
                 txt = " ".join([str(e.get("title") or ""), str(e.get("lesson") or ""),
                                 str(e.get("detail") or ""), json.dumps(e.get("outcome") or {}, ensure_ascii=False)])
                 if self._add_chunk(txt, src="self_brain", topic=str(e.get("kind") or "")):
                     n += 1
+        skills = self._read_json(os.path.join(self.data_dir, "self_brain", "skills.json")) or []
+        for sk in self._as_list(skills, "items", "skills")[-400:]:
+            if isinstance(sk, dict):
+                txt = " ".join([str(sk.get("name") or ""), str(sk.get("procedure") or ""), str(sk.get("checks") or "")])
+                if self._add_chunk(txt, src="skill", topic=str(sk.get("name") or "")):
+                    n += 1
         wl = self._read_json(os.path.join(self.data_dir, "world_learning", "state.json")) or {}
-        for it in self._as_list(wl, "last_items", "items", "learned")[-300:]:
+        for it in self._as_list(wl, "last_items", "items", "learned")[-400:]:
             if isinstance(it, dict):
                 txt = " ".join([str(it.get("title") or ""), str(it.get("snippet") or "")])
                 if self._add_chunk(txt, src="world_learning:" + str(it.get("source") or ""), topic=str(it.get("title") or "")):
                     n += 1
-        for name in ("README.md", "SELF_BRAIN.md", "AUTONOMOUS_THINKING.md", "LONGFORM_WRITING.md", "STORY_MODE.md"):
+        # design/visual lessons
+        for name, src in [("visual_design_lessons.json","visual_lesson"),("design_studio_lessons.json","design_studio_lesson")]:
+            d=self._read_json(os.path.join(self.data_dir,name))
+            if isinstance(d, dict):
+                if self._add_chunk(json.dumps(d, ensure_ascii=False)[:1200], src=src, topic=src): n+=1
+        for name in ("README.md", "SELF_BRAIN.md", "AUTONOMOUS_THINKING.md", "LONGFORM_WRITING.md", "STORY_MODE.md", "ONE_SHOT_TASK.md"):
             p = os.path.join(self.base_dir, name)
             if os.path.exists(p):
                 try:
                     txt = open(p, "r", encoding="utf-8", errors="ignore").read()
-                    for part in re.split(r"\n{2,}", txt)[:90]:
+                    for part in re.split(r"\n{2,}", txt)[:120]:
                         if self._add_chunk(part, src="doc:" + name, topic=name):
                             n += 1
                 except Exception:
