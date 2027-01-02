@@ -441,10 +441,11 @@ def interpret_instruction(project, instruction):
     if m:
         val=quotes[0] if quotes else m.group(1).strip().strip("\"'")
         actions.append({"op":"set_text","layer":"title","value":_clip(val,120)})
-    m=re.search(r"(?:ซับไตเติล|คำบรรยาย|subtitle|description)\s*(?:เป็น|คือ|:)?\s*(.+)", ins, re.I)
+    m=re.search(r"(?:ซับไตเติล|คำบรรยาย|subtitle|description)\s*(?:เป็น|คือ|:)\s*(.+)", ins, re.I)
     if m:
         val=quotes[1] if (len(quotes)>1 and "title" in low) else (quotes[0] if quotes else m.group(1).strip().strip("\"'"))
-        actions.append({"op":"set_text","layer":"subtitle","value":_clip(val,180)})
+        if val.lower() not in ("ลง","ขึ้น","ซ้าย","ขวา","left","right","up","down"):
+            actions.append({"op":"set_text","layer":"subtitle","value":_clip(val,180)})
     if not actions and quotes and any(k in low for k in ["เปลี่ยนข้อความ","แก้ข้อความ","ข้อความ"]):
         actions.append({"op":"set_text","layer":"title","value":_clip(quotes[0],120)})
         if len(quotes)>1: actions.append({"op":"set_text","layer":"subtitle","value":_clip(quotes[1],180)})
@@ -461,7 +462,7 @@ def interpret_instruction(project, instruction):
     if any(k in low for k in ["โทนอบอุ่น","warm"]): actions.append({"op":"theme","name":"warm"})
     if any(k in low for k in ["โทนเย็น","cool"]): actions.append({"op":"theme","name":"cool"})
     if any(k in low for k in ["ธรรมชาติ","nature","เขียว"]): actions.append({"op":"theme","name":"nature"})
-    if any(k in low for k in ["ทอง","luxury","หรู"]): actions.append({"op":"theme","name":"luxury"})
+    if any(k in low for k in ["luxury","หรูหรา","พรีเมียม","premium"]): actions.append({"op":"theme","name":"luxury"})
     if color and any(k in low for k in ["สีหัวข้อ","title color","สีตัวอักษร","text color"]): actions.append({"op":"set_color","layer":"title","color":color})
     if color and any(k in low for k in ["สี accent","accent","สีปุ่ม","สีแถบ","สีไฮไลต์"]): actions.append({"op":"set_accent","color":color})
     if any(k in low for k in ["ขยายหัวข้อ","ใหญ่ขึ้น","bigger","increase title"]): actions.append({"op":"resize_text","layer":"title","delta":8})
@@ -503,7 +504,10 @@ def apply_instruction(project_id, instruction, patch=None):
     for a in plan.get("actions") or []:
         op=a.get("op")
         if op=="set_text":
-            l=_ensure_text_layer(p, a.get("layer","title"), ""); l["text"]=str(a.get("value") or ""); applied.append(a)
+            val=str(a.get("value") or "").strip()
+            if a.get("layer")=="subtitle" and val.lower() in ("ลง","ขึ้น","ซ้าย","ขวา","left","right","up","down"):
+                continue
+            l=_ensure_text_layer(p, a.get("layer","title"), ""); l["text"]=val; applied.append(a)
         elif op=="add_text":
             lid=_new_layer_id(p,"text")
             p.setdefault("layers",[]).append({"id":lid,"name":"Text "+lid[-1],"type":"text","visible":True,"opacity":1.0,"blend":"normal","x":int(w*0.09),"y":int(h*0.50),"text":str(a.get("value") or "Text"),"font_size":40,"color":a.get("color") or "#F8FAFC","align":"left","max_width":int(w*0.8)})
