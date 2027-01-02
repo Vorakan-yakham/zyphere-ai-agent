@@ -391,11 +391,191 @@ def update_project(project_id:str, patch:Dict[str,Any]) -> Dict[str,Any]:
     _save(os.path.join(PROJECTS,p["id"]+".json"), p)
     return {"ok":True,"project":p,"quality":quality,"url":"/media/"+os.path.basename(png),"svg_url":"/media/"+os.path.basename(svg)}
 
+
+def _find_layer(project, *ids):
+    for lid in ids:
+        for l in project.get("layers") or []:
+            if str(l.get("id"))==lid or str(l.get("name","")).lower()==str(lid).lower():
+                return l
+    for lid in ids:
+        ll=str(lid).lower()
+        for l in project.get("layers") or []:
+            if ll in str(l.get("name","")).lower() or ll in str(l.get("id","")).lower():
+                return l
+    return None
+
+def _ensure_text_layer(project, role, default):
+    layer=_find_layer(project, role)
+    if layer: return layer
+    w=int((project.get("size") or {}).get("w",1280)); h=int((project.get("size") or {}).get("h",720))
+    layer={"id":role,"name":role.title(),"type":"text","visible":True,"opacity":1.0,"blend":"normal",
+           "x":int(w*0.09),"y":int(h*(0.62 if role=="title" else 0.74)),
+           "text":default,"font_size":64 if role=="title" else 34,"color":"#F8FAFC","align":"left","max_width":int(w*0.82)}
+    project.setdefault("layers",[]).append(layer); return layer
+
+def _parse_color(text):
+    t=(text or "").lower()
+    names={"แดง":"#dc2626","red":"#dc2626","น้ำเงิน":"#2563eb","ฟ้า":"#38bdf8","blue":"#2563eb","กรมท่า":"#1e3a8a","เขียว":"#16a34a","green":"#16a34a","เหลือง":"#facc15","yellow":"#facc15","ส้ม":"#f97316","orange":"#f97316","ชมพู":"#ec4899","pink":"#ec4899","ม่วง":"#7c3aed","purple":"#7c3aed","ดำ":"#111827","black":"#111827","ขาว":"#f8fafc","white":"#f8fafc","เทา":"#64748b","gray":"#64748b","grey":"#64748b","ทอง":"#d4af37","gold":"#d4af37","ครีม":"#f5e6c8","cream":"#f5e6c8","น้ำตาล":"#8b5e3c","brown":"#8b5e3c"}
+    m=re.search(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})", text or "")
+    if m: return m.group(0)
+    for k,v in names.items():
+        if k in t: return v
+    return None
+
+def _extract_quotes(text):
+    pats=[r'"([^\"]+)"',r"'([^']+)'",r"“([^”]+)”",r"‘([^’]+)’",r"「([^」]+)」"]
+    out=[]
+    for ptn in pats: out.extend(re.findall(ptn, text or ""))
+    return [o.strip() for o in out if o.strip()]
+
+def _new_layer_id(project, base):
+    ids={str(l.get("id")) for l in project.get("layers") or []}
+    i=1; cand=f"{base}{i}"
+    while cand in ids: i+=1; cand=f"{base}{i}"
+    return cand
+
+def interpret_instruction(project, instruction):
+    """Rule-based in-house NL interpreter (Thai/EN). Returns planned actions."""
+    ins=str(instruction or "").strip(); low=ins.lower(); actions=[]; quotes=_extract_quotes(ins); color=_parse_color(ins)
+    m=re.search(r"(?:หัวข้อ|ชื่อเรื่อง|title)\s*(?:เป็น|คือ|:)?\s*(.+)", ins, re.I)
+    if m:
+        val=quotes[0] if quotes else m.group(1).strip().strip("\"'")
+        actions.append({"op":"set_text","layer":"title","value":_clip(val,120)})
+    m=re.search(r"(?:ซับไตเติล|คำบรรยาย|subtitle|description)\s*(?:เป็น|คือ|:)?\s*(.+)", ins, re.I)
+    if m:
+        val=quotes[1] if (len(quotes)>1 and "title" in low) else (quotes[0] if quotes else m.group(1).strip().strip("\"'"))
+        actions.append({"op":"set_text","layer":"subtitle","value":_clip(val,180)})
+    if not actions and quotes and any(k in low for k in ["เปลี่ยนข้อความ","แก้ข้อความ","ข้อความ"]):
+        actions.append({"op":"set_text","layer":"title","value":_clip(quotes[0],120)})
+        if len(quotes)>1: actions.append({"op":"set_text","layer":"subtitle","value":_clip(quotes[1],180)})
+    if any(k in low for k in ["เพิ่มข้อความ","ใส่ข้อความ","add text","เพิ่มคำว่า","เพิ่มกล่องข้อความ"]):
+        # prefer a quote that was not used as title/subtitle
+        used={str(a.get("value")) for a in actions if a.get("op")=="set_text"}
+        cand=[q for q in quotes if q not in used]
+        val=cand[0] if cand else ("" if quotes else _clip(re.sub(r".*(เพิ่มข้อความ|ใส่ข้อความ|add text|เพิ่มคำว่า|เพิ่มกล่องข้อความ)","",ins,flags=re.I).strip(" :"), 120))
+        if val: actions.append({"op":"add_text","value":val,"color":color or "#F8FAFC"})
+    if any(k in low for k in ["พื้นหลัง","background","ฉากหลัง"]):
+        if color: actions.append({"op":"set_bg","color1":color,"color2":color})
+        if any(k in low for k in ["เข้ม","dark"]): actions.append({"op":"theme","name":"dark"})
+        if any(k in low for k in ["อ่อน","สว่าง","light","pastel"]): actions.append({"op":"theme","name":"light"})
+    if any(k in low for k in ["โทนอบอุ่น","warm"]): actions.append({"op":"theme","name":"warm"})
+    if any(k in low for k in ["โทนเย็น","cool"]): actions.append({"op":"theme","name":"cool"})
+    if any(k in low for k in ["ธรรมชาติ","nature","เขียว"]): actions.append({"op":"theme","name":"nature"})
+    if any(k in low for k in ["ทอง","luxury","หรู"]): actions.append({"op":"theme","name":"luxury"})
+    if color and any(k in low for k in ["สีหัวข้อ","title color","สีตัวอักษร","text color"]): actions.append({"op":"set_color","layer":"title","color":color})
+    if color and any(k in low for k in ["สี accent","accent","สีปุ่ม","สีแถบ","สีไฮไลต์"]): actions.append({"op":"set_accent","color":color})
+    if any(k in low for k in ["ขยายหัวข้อ","ใหญ่ขึ้น","bigger","increase title"]): actions.append({"op":"resize_text","layer":"title","delta":8})
+    if any(k in low for k in ["เล็กลง","smaller","reduce title"]): actions.append({"op":"resize_text","layer":"title","delta":-8})
+    if any(k in low for k in ["ขึ้น","move up"]): actions.append({"op":"move","layer":"subtitle" if "ซับ" in low else "title","dy":-20})
+    if any(k in low for k in ["ลง","move down"]): actions.append({"op":"move","layer":"subtitle" if ("ซับ" in low or "subtitle" in low) else "title","dy":20})
+    if any(k in low for k in ["ซ้าย","left"]): actions.append({"op":"move","layer":"title","dx":-20})
+    if any(k in low for k in ["ขวา","right"]): actions.append({"op":"move","layer":"title","dx":20})
+    if any(k in low for k in ["กลาง","center"]): actions.append({"op":"align","layer":"subtitle" if "ซับ" in low else "title","align":"center"})
+    if any(k in low for k in ["เพิ่มสี่เหลี่ยม","เพิ่มกล่อง","add box","add rectangle","rectangle"]): actions.append({"op":"add_rect","color":color or ((project.get("palette") or {}).get("accent") or "#7dd3fc")})
+    if any(k in low for k in ["เพิ่มวงกลม","add circle","circle","ellipse"]): actions.append({"op":"add_circle","color":color or ((project.get("palette") or {}).get("accent") or "#7dd3fc")})
+    if any(k in low for k in ["ลบ badge","remove badge","ซ่อน badge"]): actions.append({"op":"hide","layer":"badge"})
+    if any(k in low for k in ["ลบ panel","remove panel","ซ่อน panel"]): actions.append({"op":"hide","layer":"panel"})
+    if any(k in low for k in ["แสดง badge","show badge"]): actions.append({"op":"show","layer":"badge"})
+    if color and not actions: actions.append({"op":"set_accent","color":color})
+    if not actions: actions.append({"op":"note","note":"no explicit edit rule matched; kept project unchanged (safe)"})
+    return {"ok":True,"instruction":ins,"actions":actions,"engine":"rule_nl_interpreter_v1"}
+
+def _auto_layout_repair(project):
+    w=int((project.get("size") or {}).get("w",1280)); h=int((project.get("size") or {}).get("h",720))
+    for l in project.get("layers") or []:
+        if l.get("type")=="text":
+            l["x"]=max(20,min(int(l.get("x",20)), w-40))
+            l["y"]=max(20,min(int(l.get("y",20)), h-40))
+            l["max_width"]=max(120,min(int(l.get("max_width", w-80)), w-int(l.get("x",20))-20))
+            txt=str(l.get("text") or "")
+            if len(txt)>80 and int(l.get("font_size",36))>42:
+                l["font_size"]=max(24,int(l.get("font_size",36))-6)
+    title=_find_layer(project,"title"); sub=_find_layer(project,"subtitle")
+    if title and sub and int(sub.get("y",0)) <= int(title.get("y",0))+20:
+        sub["y"]=int(title.get("y",0))+int(title.get("font_size",48))+24
+
+def apply_instruction(project_id, instruction, patch=None):
+    p=load_project(project_id)
+    if not p: return {"ok":False,"error":"project not found"}
+    plan=interpret_instruction(p, instruction)
+    w=int((p.get("size") or {}).get("w",1280)); h=int((p.get("size") or {}).get("h",720))
+    applied=[]
+    for a in plan.get("actions") or []:
+        op=a.get("op")
+        if op=="set_text":
+            l=_ensure_text_layer(p, a.get("layer","title"), ""); l["text"]=str(a.get("value") or ""); applied.append(a)
+        elif op=="add_text":
+            lid=_new_layer_id(p,"text")
+            p.setdefault("layers",[]).append({"id":lid,"name":"Text "+lid[-1],"type":"text","visible":True,"opacity":1.0,"blend":"normal","x":int(w*0.09),"y":int(h*0.50),"text":str(a.get("value") or "Text"),"font_size":40,"color":a.get("color") or "#F8FAFC","align":"left","max_width":int(w*0.8)})
+            applied.append(a)
+        elif op=="set_bg":
+            bg=_find_layer(p,"bg","background") or (p.get("layers") or [{}])[0]
+            bg["type"]="gradient"; bg["color1"]=a.get("color1",bg.get("color1","#111827")); bg["color2"]=a.get("color2",bg.get("color2","#334155")); applied.append(a)
+        elif op=="theme":
+            name=a.get("name"); themes={"dark":("#0b1020","#1f2937","#93c5fd"),"light":("#f8fafc","#dbeafe","#2563eb"),"warm":("#3a1d12","#a4532a","#ffd38a"),"cool":("#0b2742","#134b7a","#7dd3fc"),"nature":("#102418","#2f6b4f","#a7f3d0"),"luxury":("#141414","#2b2114","#f2cc6b")}
+            if name in themes:
+                c1,c2,acc=themes[name]; bg=_find_layer(p,"bg","background")
+                if bg: bg.update({"color1":c1,"color2":c2})
+                for l in p.get("layers") or []:
+                    if l.get("id") in ("accentbar","glow","badge") or l.get("name")=="Accent Bar": l["fill" if l.get("type")!="text" else "color"]=acc
+                    if l.get("id")=="panel": l["stroke"]=acc
+                p.setdefault("palette",{}).update({"bg1":c1,"bg2":c2,"accent":acc}); applied.append(a)
+        elif op=="set_color":
+            l=_find_layer(p,a.get("layer","title"));
+            if l: l["color"]=a.get("color","#fff"); applied.append(a)
+        elif op=="set_accent":
+            acc=a.get("color","#7dd3fc")
+            for l in p.get("layers") or []:
+                if l.get("id") in ("accentbar","glow"): l["fill"]=acc
+                if l.get("id")=="panel": l["stroke"]=acc
+                if l.get("id")=="badge" and l.get("type")=="text": l["color"]=acc
+            p.setdefault("palette",{})["accent"]=acc; applied.append(a)
+        elif op=="resize_text":
+            l=_ensure_text_layer(p,a.get("layer","title"),""); l["font_size"]=max(14,min(180,int(l.get("font_size",40))+int(a.get("delta",0)))); applied.append(a)
+        elif op=="move":
+            l=_find_layer(p,a.get("layer","title"))
+            if l: l["x"]=int(l.get("x",0))+int(a.get("dx",0)); l["y"]=int(l.get("y",0))+int(a.get("dy",0)); applied.append(a)
+        elif op=="align":
+            l=_find_layer(p,a.get("layer","title"))
+            if l: l["align"]=a.get("align","left")
+            if l and a.get("align")=="center": l["x"]=int(w*0.1); l["max_width"]=int(w*0.8)
+            applied.append(a)
+        elif op=="add_rect":
+            lid=_new_layer_id(p,"rect")
+            p.setdefault("layers",[]).insert(max(1,len(p.get("layers") or [])-3), {"id":lid,"name":"Rectangle","type":"rect","visible":True,"opacity":0.35,"blend":"normal","x":int(w*0.68),"y":int(h*0.12),"w":int(w*0.22),"h":int(h*0.18),"radius":20,"fill":a.get("color","#7dd3fc"),"stroke":"#ffffff","stroke_w":0})
+            applied.append(a)
+        elif op=="add_circle":
+            lid=_new_layer_id(p,"circle")
+            p.setdefault("layers",[]).insert(max(1,len(p.get("layers") or [])-3), {"id":lid,"name":"Circle","type":"ellipse","visible":True,"opacity":0.35,"blend":"normal","x":int(w*0.72),"y":int(h*0.12),"w":int(w*0.16),"h":int(w*0.16),"fill":a.get("color","#7dd3fc"),"stroke":None,"stroke_w":0})
+            applied.append(a)
+        elif op in ("hide","show"):
+            l=_find_layer(p,a.get("layer",""))
+            if l: l["visible"]=(op=="show"); applied.append(a)
+        elif op=="note": applied.append(a)
+    if isinstance(patch, dict) and patch:
+        merged=update_project(project_id, patch)
+        if merged.get("ok"): p=merged["project"]
+    p["history"].append({"t":int(time.time()),"action":"nl_edit","instruction":_clip(instruction,240),"applied":applied})
+    _auto_layout_repair(p)
+    img=render_project(p); quality=_critique(p,img)
+    _learn(p, quality)
+    out=(p.get("outputs") or {}); png=out.get("png") or os.path.join(MEDIA, f"{p['id']}.png"); svg=out.get("svg") or os.path.join(MEDIA, f"{p['id']}.svg")
+    img.save(png)
+    with open(svg,"w",encoding="utf-8") as f: f.write(export_svg(p))
+    p["quality"]=quality; _save(os.path.join(PROJECTS,p["id"]+".json"), p)
+    hist=_load(HISTORY,{"runs":[]}); hist.setdefault("runs",[]).append({"t":int(time.time()),"id":p["id"],"prompt":_clip(instruction,160),"score":quality.get("score"),"kind":"edit"}); hist["runs"]=hist["runs"][-200:]; _save(HISTORY,hist)
+    return {"ok":True,"project":p,"project_id":p["id"],"applied":applied,"plan":plan,"quality":quality,
+            "url":"/media/"+os.path.basename(png),"svg_url":"/media/"+os.path.basename(svg),
+            "engine":"zyphere_design_studio_v1","editable":True,"generative_diffusion":False,
+            "note":"แก้ไขเลเยอร์แบบในบ้านจากคำสั่งภาษาไทย/อังกฤษ (rule-based + critique) ไม่ใช่ diffusion"}
+
 def status():
     _ensure()
     hist=_load(HISTORY,{"runs":[]}); ls=_load(LESSONS,{})
     return {"ok":True,"engine":"zyphere_design_studio_v1","generative_diffusion":False,
             "editable_layers":True,"svg_export":True,"png_export":True,
+            "natural_language_edit":True,
             "projects": len([x for x in os.listdir(PROJECTS) if x.endswith('.json')]) if os.path.isdir(PROJECTS) else 0,
             "runs": len(hist.get("runs") or []), "lessons": ls,
             "note":"In-house editable layered design (not Photoshop/Illustrator/diffusion)."}
+
