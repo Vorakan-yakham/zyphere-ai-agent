@@ -403,87 +403,156 @@ class ZyBrain:
             word_parts.append("".join(thai))
         return _clip(" ".join(word_parts), 320)
 
-    # ---------------- answer ----------------
+    # ---------------- reasoning / answer ----------------
+    def _intent(self, q:str):
+        t=(q or "").lower()
+        if any(k in t for k in ["คืออะไร","หมายถึง","what is","define","อธิบาย","explain"]): return "explain"
+        if any(k in t for k in ["ทำไม","why","เหตุผล"]): return "why"
+        if any(k in t for k in ["อย่างไร","ยังไง","how to","how","วิธี","ขั้นตอน","สอน","แนวทาง"]): return "how"
+        if any(k in t for k in ["เปรียบเทียบ","ต่างกัน","vs","difference","compare"]): return "compare"
+        if any(k in t for k in ["วางแผน","plan","ออกแบบ","design","สร้าง","พัฒนา","ทำ"]): return "plan"
+        if any(k in t for k in ["สรุป","summary","tl;dr"]): return "summary"
+        return "answer"
+
+    def _keywords(self, q:str):
+        feats=self._features(q)
+        words=[w for w in re.findall(r"[A-Za-z0-9ก-๙_\-]{2,}", str(q or "").lower()) if w not in _STOP]
+        out=[]
+        for w in words+feats:
+            if w not in out: out.append(w)
+        return out[:24]
+
+    def _score_sentence(self, sent, qfeats, qlow):
+        sfeats=set(self._features(sent))
+        overlap=len(qfeats & sfeats)
+        if overlap<=0: return 0.0, overlap
+        sc = overlap*2.2 + (self.lm_score(sent)+8.0)*0.25
+        slow=str(sent or "").lower()
+        for w in _WORD.findall(qlow):
+            if len(w)>=4 and w in slow: sc += 0.9
+        ln=len(slow)
+        if 30 <= ln <= 260: sc += 0.4
+        if any(b in slow for b in ["api key","no provider","unavailable","error:","traceback"]): sc -= 4.0
+        return sc, overlap
+
+    def _compose(self, q, intent, picked, web_hits):
+        kws=[k for k in self._keywords(q) if len(k)>=2][:8]
+        topic = ", ".join(kws[:5]) if kws else "คำถามนี้"
+        lead = {
+            "explain": f"คำตอบแบบอธิบาย (จากหลักฐานที่สมอง Zyphere เรียนรู้/ค้นพบ): {topic}",
+            "why": f"เหตุผลหลัก (อ้างอิงจากหลักฐานที่มี): {topic}",
+            "how": f"แนวทางทำทีละขั้น (จากความรู้ที่สะสมไว้): {topic}",
+            "compare": f"ภาพเปรียบเทียบจากหลักฐานที่มี: {topic}",
+            "plan": f"แผนลงมือทำ (อิงความรู้ในสมอง + หลักฐาน): {topic}",
+            "summary": f"สรุปจากหลักฐานที่มี: {topic}",
+            "answer": f"คำตอบจากสมองในบ้าน Zyphere (อิงหลักฐานที่เรียนรู้ไว้): {topic}",
+        }.get(intent, f"คำตอบจากสมองในบ้าน Zyphere: {topic}")
+        lines=[lead]
+        used=0
+        for sc,s,src,url in picked[:4]:
+            if not s: continue
+            lines.append(f"- {_clip(s, 320)}")
+            used+=1
+        if intent in ("how","plan"):
+            steps=["กำหนดเป้าหมายและตัวชี้วัดที่ตรวจได้","เก็บหลักฐาน/ข้อมูลที่เกี่ยวข้อง","ลงมือทำทีละขั้นและบันทึกผล","ประเมินผลแล้วปรับปรุงรอบถัดไป"]
+            lines.append("ขั้นตอนแนะนำ:")
+            for i,st in enumerate(steps,1): lines.append(f"{i}. {st}")
+        elif intent=="why":
+            lines.append("สรุปเหตุผล: คัดหลักฐานที่ใกล้คำถามที่สุดจากความจำ/คลังความรู้ของระบบ แล้วเรียงตามน้ำหนักความเกี่ยวข้อง")
+        elif intent=="compare":
+            lines.append("ข้อสังเกต: เทียบจากหลักฐานที่มีเท่านั้น (ไม่เดาเกินข้อมูล)")
+        if web_hits:
+            lines.append("หลักฐานอ้างอิงที่ดึงมา:")
+            for h in web_hits[:3]:
+                src=h.get("source") or "web"
+                title=h.get("title") or src
+                sn=_clip(h.get("snippet"), 160)
+                url=h.get("url") or ""
+                lines.append(f"- {title}{(' | '+url) if url else ''}{(' — '+sn) if sn else ''}")
+        conf = "กลาง" if used>=2 else ("ต่ำ" if used==1 else "ต่ำมาก")
+        lines.append(f"ความมั่นใจของสมองในบ้าน: {conf} (อิง {used} หลักฐานจากความจำ/คลังความรู้{', รวมเว็บ' if web_hits else ''})")
+        lines.append("หมายเหตุ: นี่คือสมองในบ้านของ Zyphere (เรียนรู้จากข้อมูลจริงของระบบเอง) ไม่ใช่ LLM ภายนอก และจะเก่งขึ้นเมื่อมีข้อมูล/บทเรียนเพิ่ม")
+        return "\n".join(lines).strip()
+
     def answer(self, question, web_evidence=None):
         self.load()
         q = str(question or "").strip()
         if not q:
             return None
-        self._add_chunk("คำถาม: " + q, src="chat_q", topic="chat")
+        intent=self._intent(q)
         qfeats = set(self._features(q))
+        qlow=q.lower()
         web_hits = []
         if isinstance(web_evidence, dict):
-            for it in (web_evidence.get("results") or [])[:5]:
+            for it in (web_evidence.get("results") or [])[:6]:
                 if isinstance(it, dict):
                     web_hits.append({
                         "title": _clip(it.get("title"), 160),
-                        "snippet": _clip(it.get("snippet") or it.get("text"), 360),
-                        "url": _clip(it.get("url") or it.get("link"), 400),
+                        "snippet": _clip(it.get("snippet") or it.get("text"), 420),
+                        "url": _clip(it.get("url"), 240),
+                        "source": _clip(it.get("source") or "web", 60),
                     })
-                    self._add_chunk(" ".join([str(it.get("title") or ""), str(it.get("snippet") or "")]),
-                                    src="web_evidence", topic=q[:80])
-        hits = self.retrieve_unlocked(q, limit=6)
-        # pick best evidence sentences from hits + web evidence, ranked by query overlap + LM fit
+                    txt=" ".join([str(it.get("title") or ""), str(it.get("snippet") or it.get("text") or "")])
+                    self._add_chunk(txt, src="web:"+str(it.get("source") or "web"), topic=q[:120])
+        retrieved = self.retrieve_unlocked(q, limit=8)
         candidates = []
-        for h in hits:
-            if h.get("src") == "chat_q":
-                continue
-            for raw in self._sentences(h.get("text") or "")[:4]:
-                s = re.sub(r"^[\s\-#*•>`|]+", "", raw).strip()
-                if len(s) < 16:
-                    continue
-                # skip stale "external provider unavailable" failure logs, not knowledge
-                if "ระบบ AI ภายนอกยังไม่พร้อม" in s or "ตั้งค่า API key" in s:
-                    continue
-                sf = set(self._features(s))
-                overlap = len(sf & qfeats)
-                if overlap > 0:
-                    candidates.append((overlap * 2.0 + self.lm_score(s) * 0.35, s, h.get("src") or "",
-                                       "ความจำ/คลังความรู้ของ Zyphere"))
-        for w in web_hits:
-            for s in self._sentences(w.get("title") + ". " + w.get("snippet"))[:3]:
-                sf = set(self._features(s))
-                overlap = len(sf & qfeats)
-                candidates.append((overlap * 2.5 + 3.0, s, w.get("url") or "web", "หลักฐานเว็บ"))
-        candidates.sort(key=lambda x: -x[0])
-        picked = []
+        for h in web_hits:
+            for s in self._sentences((h.get("snippet") or "") + " " + (h.get("title") or "")):
+                candidates.append((s, h.get("source") or "web", h.get("url") or ""))
+        for c in retrieved:
+            for s in self._sentences(c.get("text") or ""):
+                candidates.append((s, c.get("src") or "memory", ""))
+        ranked = []
         seen = set()
-        for _, s, src, label in candidates:
-            key = s[:70].lower()
-            if key in seen:
+        for s, src, url in candidates:
+            k = re.sub(r"\s+"," ",s).strip()[:140].lower()
+            if not k or k in seen:
                 continue
-            seen.add(key)
-            picked.append((s, src, label))
-            if len(picked) >= 5:
-                break
-
-        lines = ["ตอบจากสมองในเครื่องของ Zyphere (in-house: เรียนรู้/เทรนจากข้อมูลของ Zyphere เอง ไม่เรียก LLM ภายนอก):",
-                 f"- คำถาม: {_clip(q, 220)}"]
-        if picked:
-            lines.append("\nสรุปจากหลักฐานและความจำที่ระบบมีจริง:")
-            for s, src, label in picked:
-                extra = f" [ที่มา: {_clip(src, 100)}]" if src and src != "web" else ""
-                lines.append(f"- {_clip(s, 320)}{extra}")
-        else:
-            gen = self.generate_text(q, max_words=35)
-            lines.append("- ยังไม่มีหลักฐาน/ความจำที่ตรงพอในคลังข้อมูลของฉัน")
-            lines.append("- ฉันบันทึกคำถามนี้ลงคลังเพื่อเรียนรู้และเทรนใหม่ในรอบถัดไปแล้ว")
+            seen.add(k)
+            sc, overlap = self._score_sentence(s, qfeats, qlow)
+            if overlap <= 0:
+                continue
+            if src.startswith("web") or "openalex" in src or "wikipedia" in src:
+                sc += 0.35
+            ranked.append((sc, s, src, url))
+        ranked.sort(key=lambda x: -x[0])
+        picked = ranked[:5]
+        if not picked:
+            kws=self._keywords(q)
+            if kws:
+                retrieved2=self.retrieve_unlocked(" ".join(kws[:8]), limit=6)
+                for c in retrieved2:
+                    for s in self._sentences(c.get("text") or ""):
+                        sc, overlap = self._score_sentence(s, qfeats or set(self._features(" ".join(kws[:8]))), qlow)
+                        if overlap>0: ranked.append((sc,s,c.get("src") or "memory",""))
+                ranked.sort(key=lambda x:-x[0]); picked=ranked[:4]
+        if not picked and not web_hits:
+            gen = self.generate_text(q, max_words=30)
+            base = "ยังไม่มีหลักฐานพอในสมองตอนนี้สำหรับคำถามนี้ ผมจะเก็บคำถามนี้ไว้เรียนรู้เพิ่ม"
             if gen:
-                lines.append(f"- รอยต่อจากโมเดลภาษาในบ้าน (ไม่รับประกันความถูกต้อง): {_clip(gen, 220)}")
-        st = self.model.get("metrics") or {}
-        lines.append("\nระดับความมั่นใจ: " + ("ปานกลาง (อิงหลักฐานที่ดึงได้จริง)" if picked else "ต่ำ (ข้อมูลยังไม่พอ)")
-                     + f" | คลัง: {st.get('corpus_chunks', len(self.chunks))} ชิ้น, รอบเทรน: {self.model.get('train_count', 0)}"
-                     + (f", recall@4: {st.get('retrieval_recall_at_4')}" if st.get("retrieval_recall_at_4") is not None else ""))
-        lines.append("หมายเหตุ: สมองนี้เป็นโมเดลสถิติ/ดึงหลักฐานที่ Zyphere สร้างและเทรนเอง ไม่ใช่ LLM ขนาดใหญ่ที่เทรนจากศูนย์")
-        self.model["pending_items"] = int(self.model.get("pending_items") or 0) + 1
-        if self.model["pending_items"] >= 8 or (_now() - int(self.model.get("trained_at") or 0)) > 900:
-            try:
-                self.train()
-            except Exception:
-                self.save()
-        else:
-            self.save()
-        return "\n".join(lines)
+                base += " (ร่างความคิดจากโมเดลภาษาในบ้าน): " + gen
+            out = {
+                "ok": True, "provider": "zy_brain_local", "model": "zyphere-inhouse-brain-v2",
+                "response": base, "local_only": True, "no_external_llm": True,
+                "intent": intent, "evidence_count": 0, "trained_at": self.model.get("trained_at"),
+            }
+            self.learn(q, out["response"], source="zy_brain_self")
+            return out
+        ans = self._compose(q, intent, picked, web_hits)
+        quality = min(100, 20*len(picked) + (10 if web_hits else 0))
+        if quality < 40:
+            ans += "\nการพัฒนาตัวเองรอบถัดไป: จะเก็บหลักฐานเพิ่มจาก world-learning/เว็บสาธารณะและเทรนสมองซ้ำอัตโนมัติ"
+        self._add_chunk("คำตอบ: " + ans, src="zy_brain_self", topic=q[:120])
+        self.learn(q, ans, source="zy_brain_self")
+        if int(self.model.get("pending_items") or 0) >= 12:
+            try: self.train()
+            except Exception: pass
+        return {
+            "ok": True, "provider": "zy_brain_local", "model": "zyphere-inhouse-brain-v2",
+            "response": ans, "local_only": True, "no_external_llm": True,
+            "intent": intent, "evidence_count": len(picked) + len(web_hits), "quality": quality,
+            "trained_at": self.model.get("trained_at"),
+        }
 
     def status(self):
         self.load()
