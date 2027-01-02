@@ -5818,6 +5818,18 @@ class Handler(SimpleHTTPRequestHandler):
                 import design_studio as _ds; out["design_studio"] = _ds.status()
             except Exception as e:
                 out["design_studio"] = {"ok": False, "error": str(e)[:120]}
+            try:
+                import jarvis_scorecard as _js
+                ev = EVAL_HARNESS.status() if 'EVAL_HARNESS' in globals() and EVAL_HARNESS and hasattr(EVAL_HARNESS,'status') else {}
+                out["jarvis_scorecard"] = _js.build(
+                    zy_brain=(ZY_BRAIN if 'ZY_BRAIN' in globals() else None),
+                    world=(WORLD_LEARN if 'WORLD_LEARN' in globals() else None),
+                    self_brain=(SELF_BRAIN if 'SELF_BRAIN' in globals() else None),
+                    design_status=out.get("design_studio") if isinstance(out.get("design_studio"), dict) else {},
+                    eval_status=ev if isinstance(ev, dict) else {},
+                )
+            except Exception as e:
+                out["jarvis_scorecard"] = {"ok": False, "error": str(e)[:160]}
             self._send_json(200, out)
             return
         if u.path == "/api/external/search":
@@ -7892,6 +7904,79 @@ class Handler(SimpleHTTPRequestHandler):
                     body.get("style"),
                 )
                 self._send_json(200 if res.get("ok") else (503 if "no AI keys" in str(res.get("error")) else 400), res)
+            return
+        if u.path == "/api/self-dev/run":
+            # One autonomous self-development pass (no user prompt needed). Safe: no code deploy.
+            report = {"ok": True, "steps": [], "t": int(time.time())}
+            try:
+                # 1) detect weakest knowledge domain
+                focus = None
+                try:
+                    import world_knowledge_map as _WKM
+                    kn_path = os.path.join(DATA_DIR, "knowledge.json")
+                    kitems = (json.load(open(kn_path, encoding="utf-8")) or {}).get("items") or [] if os.path.exists(kn_path) else []
+                    wl_state = (WORLD_LEARN.state if ('WORLD_LEARN' in globals() and WORLD_LEARN) else {}) or {}
+                    cov = _WKM.coverage(kitems, wl_state)
+                    pri = _WKM.priority_faculties(cov, 3)
+                    focus = pri[0] if pri else None
+                    report["knowledge_gap_priority"] = pri
+                    report["steps"].append("detected_knowledge_gaps")
+                except Exception as e:
+                    report["steps"].append("gap_detect_error:" + _clip(str(e), 120))
+                # 2) learn from world for that domain
+                try:
+                    if 'WORLD_LEARN' in globals() and WORLD_LEARN:
+                        wl = WORLD_LEARN.run_once(limit=8, category=focus)
+                        report["world_learn"] = {"ok": bool((wl or {}).get("ok")), "new": (wl or {}).get("new"), "learned": (wl or {}).get("learned"), "category": focus}
+                        report["steps"].append("world_learn")
+                except Exception as e:
+                    report["world_learn"] = {"ok": False, "error": _clip(str(e), 160)}
+                # 3) train in-house brain
+                try:
+                    if 'ZY_BRAIN' in globals() and ZY_BRAIN:
+                        tr = ZY_BRAIN.train()
+                        report["zy_brain_train"] = {"chunks": tr.get("chunks"), "vocab": tr.get("vocab"), "eval": tr.get("eval")}
+                        report["steps"].append("zy_brain_train")
+                except Exception as e:
+                    report["zy_brain_train"] = {"ok": False, "error": _clip(str(e), 160)}
+                # 4) practice a design skill and self-critique (in-house)
+                try:
+                    import design_studio as _ds
+                    prompt = f"โปสเตอร์ให้ความรู้เรื่อง {focus or 'Zyphere self development'} แบบอ่านง่าย"
+                    dr = _ds.create(prompt, size=(1280,720), template="poster", variants=2)
+                    report["design_practice"] = {"ok": bool(dr.get("ok")), "project_id": ((dr.get("project") or {}).get("id")), "score": ((dr.get("quality") or {}).get("score")), "variants_tried": dr.get("variants_tried")}
+                    report["steps"].append("design_practice")
+                except Exception as e:
+                    report["design_practice"] = {"ok": False, "error": _clip(str(e), 160)}
+                # 5) measurable scorecard (honest; not Jarvis parity claim)
+                try:
+                    import jarvis_scorecard as _js
+                    ds_status = {}
+                    try:
+                        import design_studio as _ds2; ds_status = _ds2.status()
+                    except Exception:
+                        pass
+                    ev = EVAL_HARNESS.status() if 'EVAL_HARNESS' in globals() and EVAL_HARNESS and hasattr(EVAL_HARNESS,'status') else {}
+                    report["jarvis_scorecard"] = _js.build(
+                        zy_brain=(ZY_BRAIN if 'ZY_BRAIN' in globals() else None),
+                        world=(WORLD_LEARN if 'WORLD_LEARN' in globals() else None),
+                        self_brain=(SELF_BRAIN if 'SELF_BRAIN' in globals() else None),
+                        design_status=ds_status,
+                        eval_status=ev if isinstance(ev, dict) else {},
+                    )
+                    report["steps"].append("jarvis_scorecard")
+                except Exception as e:
+                    report["jarvis_scorecard"] = {"ok": False, "error": _clip(str(e), 160)}
+                # 6) record experience
+                try:
+                    if SELF_BRAIN:
+                        SELF_BRAIN.remember_experience(kind="self_dev_cycle", title="self-dev cycle", lesson=_clip(json.dumps(report, ensure_ascii=False), 1200), outcome="completed", source="api_self_dev_run", confidence=0.75, meta={"focus": focus})
+                        report["steps"].append("self_brain_record")
+                except Exception:
+                    pass
+            except Exception as e:
+                report = {"ok": False, "error": _clip(str(e), 300), "partial": report}
+            self._send_json(200 if report.get("ok") else 500, report)
             return
         if u.path == "/api/autonomous/cycle":
             try:
