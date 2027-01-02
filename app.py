@@ -9238,6 +9238,19 @@ def _env_bool(name, default=False):
     return value in ("1", "true", "yes", "on")
 
 
+def self_dev_scheduler_loop():
+    """Periodic in-house self-development pass (local HTTP trigger)."""
+    interval = max(1800, int(os.environ.get("SELF_DEV_INTERVAL_SEC", "21600") or 21600))
+    time.sleep(45)
+    while True:
+        try:
+            requests.post(f"http://127.0.0.1:{PORT}/api/self-dev/run", json={"source":"scheduler"}, timeout=300)
+        except Exception:
+            pass
+        for _ in range(interval):
+            time.sleep(1)
+
+
 def main():
     """Start the real HTTP server.
 
@@ -9292,6 +9305,13 @@ def main():
                              name="zyphere-jarvis").start()
     except Exception:
         pass
+    try:
+        if os.environ.get("SELF_DEV_AUTO", "1").strip().lower() not in ("0","false","off","no"):
+            threading.Thread(target=self_dev_scheduler_loop, daemon=True,
+                             name="zyphere-self-dev").start()
+            print("self_dev_scheduler=True", flush=True)
+    except Exception as e:
+        print("self_dev_scheduler_error=" + _clip(str(e), 160), flush=True)
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), partial(Handler, directory=BASE_DIR))
     print("Zyphere listening on 0.0.0.0:" + str(PORT) + " version=27", flush=True)
     try:
