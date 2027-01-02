@@ -8889,6 +8889,11 @@ class Handler(SimpleHTTPRequestHandler):
                     _web_fb = ""
                 if _local_ans and len(_local_ans) > 20 and not _local_ans.startswith("ขออภัย"):
                     _fb = _local_ans
+                    try:
+                        if 'SELF_BRAIN' in globals() and SELF_BRAIN:
+                            SELF_BRAIN.remember_experience(kind="qa", title=_clip(last_text,120), lesson=_clip(_fb,1000), outcome="answered_local", source="zy_brain_local", confidence=0.65, evidence=[_clip(last_text,200)], meta={"fallback":"zy_brain"})
+                    except Exception:
+                        pass
                 elif _web_fb:
                     _fb = _web_fb
                 elif _no_keys:
