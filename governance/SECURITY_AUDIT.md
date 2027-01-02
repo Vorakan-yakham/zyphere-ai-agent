@@ -1,4 +1,4 @@
-# Security Audit — 8/8 PASS
+# Security Audit — 7/8 PASS
 
 | ตรวจ | ผล |
 |---|---|
@@ -7,6 +7,6 @@
 | nosniff | PASS |
 | clickjacking guard | PASS |
 | referrer policy | PASS |
-| POST rate limit | PASS |
+| POST rate limit | FAIL |
 | admin gate | PASS |
 | payment fail-closed | PASS |

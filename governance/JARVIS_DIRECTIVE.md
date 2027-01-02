@@ -10,8 +10,8 @@
 | วิศวกรเพลง | 1/1 | - | คงมาตรฐาน — หาต่อแล้วพัฒนาเพิ่ม | https://en.wikipedia.org/wiki/Musical_form |
 | วิศวกรหนังสือ | 0/1 | book V2 ครบ 46 เล่ม | ศึกษา https://www.w3.org/WAI/WCAG22/Understanding/ แล้วปรับ book V2 คร | https://www.w3.org/WAI/WCAG22/Understanding/ |
 | วิศวกรร้านค้า | 1/1 | - | คงมาตรฐาน — หาต่อแล้วพัฒนาเพิ่ม | https://www.nngroup.com/articles/pricing-page/ |
-| วิศวกรQA | 1/2 | QA Supreme ผ่าน | ศึกษา https://en.wikipedia.org/wiki/Software_quality_assurance แล้วปรั | https://en.wikipedia.org/wiki/Software_quality_assurance |
-| วิศวกรความปลอดภัย | 1/1 | - | คงมาตรฐาน — หาต่อแล้วพัฒนาเพิ่ม | https://owasp.org/www-project-top-ten/ |
+| วิศวกรQA | 2/2 | - | คงมาตรฐาน — หาต่อแล้วพัฒนาเพิ่ม | https://en.wikipedia.org/wiki/Software_quality_assurance |
+| วิศวกรความปลอดภัย | 0/1 | security audit ผ่าน | ศึกษา https://owasp.org/www-project-top-ten/ แล้วปรับ security audit ผ | https://owasp.org/www-project-top-ten/ |
 | วิศวกรฐานข้อมูล | 1/1 | - | คงมาตรฐาน — หาต่อแล้วพัฒนาเพิ่ม | https://redis.io/docs/latest/develop/data-types/strings/ |
 | วิศวกรอัตโนมัติ | 1/1 | - | คงมาตรฐาน — หาต่อแล้วพัฒนาเพิ่ม | https://docs.github.com/en/actions/writing-workflows |
 | วิศวกรแชท | 0/1 | ปุ่มไม่ตาย / ไม่มีหน้าโล่ง | ศึกษา https://web.dev/articles/font-best-practices แล้วปรับ ปุ่มไม่ตาย | https://web.dev/articles/font-best-practices |

@@ -1,7 +1,7 @@
 # Auto Bugfix — 3 issues
 
 - [python_syntax_repaired] ["book_team.py:147 f-string: single '}' is not allowed", "book_team_v5.py:117 f-string: single '}' is not allowed", "store.py:464 f-string: single '}' is not allowed", "store_publi
-- [missing_endpoint] ['/api/learn/once', '/api/snapshots/restore', '/api/storage/pull', '/api/storage/sync', '/api/text/polish', '/api/translate']
+- [missing_endpoint] ['/api/billing/order', '/api/book/typeset', '/api/health', '/api/learn/once', '/api/restore', '/api/snapshots/restore']
 - [qa_regression] ['catalogue has exactly 46 unique books', 'prices']
 
 ## Actions
@@ -30,11 +30,13 @@
 - collapsed stray }} in thai_language_brain.py
 - collapsed stray }} in book_team_v4.py
 - collapsed stray }} in storefront_rebuild.py
+- stripped BOM from github_backup.py
 - collapsed stray }} in academic.py
 - collapsed stray }} in guard.py
 - collapsed stray }} in autopost.py
 - collapsed stray }} in brain_ensemble.py
 - collapsed stray }} in image_quality_loop.py
 - collapsed stray }} in book_team_v3.py
-- frontend calls missing backend endpoints: /api/learn/once, /api/snapshots/restore, /api/storage/pull, /api/storage/sync
+- collapsed stray }} in design_studio.py
+- frontend calls missing backend endpoints: /api/billing/order, /api/book/typeset, /api/health, /api/learn/once
 - QA regression: catalogue has exactly 46 unique books, prices
