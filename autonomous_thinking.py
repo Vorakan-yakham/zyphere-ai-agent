@@ -54,7 +54,7 @@ class AutonomousMind:
     """Self-initiated thinking loop built on top of the existing AI stack."""
 
     def __init__(self, multi_agent=None, reasoning=None, knowledge=None, safety=None,
-                 observe_fn=None, learn_fn=None, interval=None, initial_delay=None,
+                 observe_fn=None, learn_fn=None, improve_fn=None, interval=None, initial_delay=None,
                  max_cycles=None, max_questions=None, use_llm=None, sources=None,
                  confidence_min=None, critique_min=None):
         self.multi_agent = multi_agent
@@ -63,6 +63,7 @@ class AutonomousMind:
         self.safety = safety
         self.observe_fn = observe_fn
         self.learn_fn = learn_fn
+        self.improve_fn = improve_fn
 
         self.enabled = _env_bool("AUTONOMOUS_THINKING", True)
         self.use_llm = _env_bool("AUTONOMOUS_USE_LLM", False) if use_llm is None else bool(use_llm)
@@ -494,21 +495,20 @@ class AutonomousMind:
                 dept = self._departments[self._dept_index % len(self._departments)]
                 self._dept_index = (self._dept_index + 1) % len(self._departments)
             templates = {
-                "news": "ข่าว/เหตุการณ์ปัจจุบัน {t} มีอะไรเปลี่ยนแปลง และควรอัปเดตความรู้ของ Zyphere อย่างไร",
-                "technology": "เทคโนโลยี/AI เรื่อง {t} มีพัฒนาการล่าสุดอย่างไร และ Zyphere ควรปรับปรุงอะไร",
-                "law": "กฎหมาย/กฎระเบียบเกี่ยวกับ {t} มีการเปลี่ยนแปลงอย่างไร (เน้นข้อเท็จจริงและที่มา)",
-                "safety": "ประเด็นความปลอดภัย/จริยธรรมเรื่อง {t} ที่ Zyphere ควรระวังและอธิบายอย่างโปร่งใส",
-                "writing": "แนวทางการเขียนภาษาไทยของ Zyphere เรื่อง {t} จะชัดเจนและครบถ้วนขึ้นได้อย่างไร",
-                "system_quality": "คุณภาพระบบ Zyphere เรื่อง {t} จะตรวจสอบ/ปรับปรุงได้อย่างไร",
-                "knowledge": "ความรู้รอบตัวเรื่อง {t} มีข้อเท็จจริงสำคัญอะไรที่ควรเก็บพร้อมแหล่งอ้างอิง",
-                "product": "ประสบการณ์ผู้ใช้และฟีเจอร์ของ Zyphere เรื่อง {t} จะปรับให้ใช้งานได้ดีขึ้นได้อย่างไร",
+                "news": "ข่าว/เหตุการณ์ล่าสุดเกี่ยวกับ {t} มีอะไรสำคัญ และ Zyphere ควรเรียนรู้อะไร",
+                "technology": "เทคโนโลยี/AI ที่เกี่ยวกับ {t} มีแนวโน้มอะไรที่ Zyphere ควรนำไปพัฒนาตัวเอง",
+                "law": "กฎหมาย/ข้อกำกับที่เกี่ยวข้องกับ {t} มีข้อควรระวังอะไร (อธิบายแบบเป็นกลาง)",
+                "safety": "ความเสี่ยงด้านความปลอดภัย/ความน่าเชื่อถือของ {t} และวิธีที่ Zyphere ควรป้องกัน",
+                "writing": "แนวทางเขียน/อธิบายเรื่อง {t} ให้ชัด ถูกต้อง และตรวจสอบได้",
+                "system_quality": "วิธีทำให้ Zyphere ทำงานเรื่อง {t} ได้ดีขึ้น/เสถียรขึ้น และวัดผลอย่างไร",
+                "knowledge": "สรุปความรู้สำคัญเรื่อง {t} แบบมีหลักฐาน พร้อมสิ่งที่ต้องตรวจสอบเพิ่ม",
+                "product": "โอกาสพัฒนาผลิตภัณฑ์ Zyphere จากเรื่อง {t} ที่ผู้ใช้ได้ประโยชน์จริง",
             }
             selected = self._candidates(obs)
             if dept:
                 base_topic = _clip((selected[0].get("topic") if selected else "Zyphere autonomous learning"), 160)
-                q = templates.get(dept, "เรียนรู้และสรุปประเด็นสำคัญเกี่ยวกับ {t} พร้อมหลักฐาน").format(t=base_topic)
+                q = templates.get(dept, "วิเคราะห์หัวข้อ {t} ให้มีหลักฐานและขั้นตอนชัดเจน").format(t=base_topic)
                 selected.insert(0, {"topic": f"[{dept}] {base_topic}", "question": _clip(q, 1200), "kind": "department", "priority": 10, "topic_key": _topic_key(dept+":"+base_topic), "department": dept})
-
         n = max(1, int(max_questions or self.max_questions))
         selected = selected[:n]
         thoughts = []
@@ -581,48 +581,42 @@ class AutonomousMind:
 
             if accepted and do_learn and callable(self.learn_fn):
                 evidence = []
-                for ev in (res.get("evidence") or [])[:5]:
-                    if isinstance(ev, dict):
-                        evidence.append({
-                            "title": _clip(ev.get("title") or ev.get("source") or "", 200),
-                            "url": _clip(ev.get("url") or "", 500),
-                            "source": _clip(ev.get("source") or "", 120),
-                            "snippet": _clip(ev.get("snippet") or ev.get("text") or ev.get("summary") or "", 400),
-                        })
-                entry = {
-                    "topic": _clip("autonomous: " + topic, 160),
-                    "summary": answer[:1600],
-                    "points": checks[:5] or [_clip(answer, 240)],
-                    "source": "autonomous-mind",
-                    "tags": ["autonomous", item["kind"], dept] if dept else ["autonomous", item["kind"]],
-                    "reliability": "B" if conf >= 0.75 else "C",
-                    "confidence": conf,
+                for e in (res.get("evidence") or [])[:8]:
+                    if isinstance(e, dict):
+                        evidence.append({k: _clip(e.get(k), 300) for k in ("title", "url", "source", "snippet") if e.get(k)})
+                note = {
+                    "topic": topic,
                     "question": question,
-                    "critique_score": item["critique_score"],
+                    "summary": answer,
+                    "source": "autonomous_thinking",
+                    "confidence": conf,
+                    "critique_score": critique.get("score"),
                     "evidence": evidence,
-                    "next_steps": checks[:5],
+                    "next_steps": checks or ["ทบทวนซ้ำและหาหลักฐานเพิ่มเมื่อมีข้อมูลใหม่"],
                     "department": dept or c.get("department"),
                 }
                 try:
-                    self._learning = True
-                    saved = self.learn_fn(entry)
-                    item["learned"] = [{"topic": (saved or {}).get("topic") or entry["topic"],
-                                        "id": (saved or {}).get("id") if isinstance(saved, dict) else None,
-                                        "status": (saved or {}).get("status") if isinstance(saved, dict) else None}]
-                    learned_all.extend(item["learned"])
+                    saved = self.learn_fn(note) or {}
+                    item["learned"] = {"ok": True, "saved": saved}
+                    learned_all.append(topic)
                 except Exception as e:
-                    item["learned"] = []
-                    item["learn_error"] = _clip(e, 160)
-                finally:
-                    self._learning = False
+                    item["learned"] = {"ok": False, "error": _clip(e, 200)}
+            else:
+                item["learned"] = {"ok": False, "skipped": (not accepted and "not_accepted") or (not do_learn and "learn_disabled") or "no_learn_fn"}
 
-            with self._lock:
-                self._seen[c.get("topic_key") or _topic_key(topic)] = time.time()
-                queued_to_remove = c.get("topic_key")
-                if queued_to_remove:
-                    self._queue = deque(
-                        (q for q in self._queue
-                         if _topic_key(q.get("topic")) != queued_to_remove), maxlen=50)
+            # When not accepted, auto-improve: capture lesson + trigger in-house improvement loop.
+            if (not accepted) and callable(getattr(self, "improve_fn", None)):
+                try:
+                    imp = self.improve_fn({
+                        "topic": topic, "question": question, "answer": answer,
+                        "critique": critique, "evidence_count": len(res.get("evidence") or []),
+                        "checks": checks, "department": dept or c.get("department"),
+                        "confidence": conf,
+                    }) or {}
+                    item["self_improve"] = imp
+                except Exception as e:
+                    item["self_improve"] = {"ok": False, "error": _clip(e, 200)}
+
             thoughts.append(item)
 
         summary = self._summarise(thoughts)
