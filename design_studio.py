@@ -106,54 +106,137 @@ def _wrap(draw, text, font, max_w):
 
 # ---------- project model ----------
 
-def default_project(prompt:str, size=(1280,720), title=None, subtitle=None) -> Dict[str,Any]:
+def default_project(prompt:str, size=(1280,720), title=None, subtitle=None, template=None) -> Dict[str,Any]:
+    tpl = template or _detect_template(prompt)
+    if tpl in TEMPLATES and (size == (1280,720) or not size):
+        size = TEMPLATES[tpl]["size"]
     w,h=size
     title = title or _clip(prompt, 48) or "Zyphere Design"
     subtitle = subtitle or "ออกแบบโดย Zyphere (in-house, editable layers)"
     pal = _palette_from_prompt(prompt)
     pid=_uid("proj")
+    # template-specific layout
+    if tpl == "logo":
+        layers = [
+            {"id":"bg","name":"Background","type":"gradient","visible":True,"opacity":1.0,"blend":"normal","x":0,"y":0,"w":w,"h":h,"color1":pal["bg1"],"color2":pal["bg2"],"direction":"vertical"},
+            {"id":"glow","name":"Glow","type":"ellipse","visible":True,"opacity":0.25,"blend":"normal","x":int(w*0.2),"y":int(h*0.18),"w":int(w*0.6),"h":int(w*0.6),"fill":pal["accent"],"stroke":None,"stroke_w":0},
+            {"id":"mark","name":"Mark","type":"ellipse","visible":True,"opacity":0.18,"blend":"normal","x":int(w*0.35),"y":int(h*0.18),"w":int(w*0.30),"h":int(w*0.30),"fill":"#ffffff","stroke":pal["accent"],"stroke_w":4},
+            {"id":"title","name":"Title","type":"text","visible":True,"opacity":1.0,"blend":"normal","x":int(w*0.1),"y":int(h*0.56),"text":title,"font_size":92,"color":"#F8FAFC","align":"center","max_width":int(w*0.8)},
+            {"id":"subtitle","name":"Subtitle","type":"text","visible":True,"opacity":0.92,"blend":"normal","x":int(w*0.15),"y":int(h*0.72),"text":subtitle,"font_size":34,"color":"#D6E3F3","align":"center","max_width":int(w*0.7)},
+            {"id":"accentbar","name":"Accent Bar","type":"rect","visible":True,"opacity":0.9,"blend":"normal","x":int(w*0.38),"y":int(h*0.69),"w":int(w*0.24),"h":8,"radius":8,"fill":pal["accent"],"stroke":None,"stroke_w":0},
+        ]
+    elif tpl == "story":
+        layers = [
+            {"id":"bg","name":"Background","type":"gradient","visible":True,"opacity":1.0,"blend":"normal","x":0,"y":0,"w":w,"h":h,"color1":pal["bg1"],"color2":pal["bg2"],"direction":"vertical"},
+            {"id":"glow","name":"Glow","type":"ellipse","visible":True,"opacity":0.30,"blend":"normal","x":int(w*0.1),"y":int(h*0.05),"w":int(w*0.9),"h":int(w*0.9),"fill":pal["accent"],"stroke":None,"stroke_w":0},
+            {"id":"panel","name":"Panel","type":"rect","visible":True,"opacity":0.20,"blend":"normal","x":int(w*0.08),"y":int(h*0.62),"w":int(w*0.84),"h":int(h*0.24),"radius":36,"fill":"#0b1220","stroke":pal["accent"],"stroke_w":2},
+            {"id":"badge","name":"Badge","type":"text","visible":True,"opacity":0.9,"blend":"normal","x":int(w*0.1),"y":int(h*0.10),"text":"ZYPHERE DESIGN","font_size":30,"color":pal["accent"],"align":"left","max_width":int(w*0.7)},
+            {"id":"title","name":"Title","type":"text","visible":True,"opacity":1.0,"blend":"normal","x":int(w*0.12),"y":int(h*0.66),"text":title,"font_size":78,"color":"#F8FAFC","align":"left","max_width":int(w*0.76)},
+            {"id":"subtitle","name":"Subtitle","type":"text","visible":True,"opacity":0.95,"blend":"normal","x":int(w*0.12),"y":int(h*0.78),"text":subtitle,"font_size":40,"color":"#D6E3F3","align":"left","max_width":int(w*0.76)},
+        ]
+    elif tpl == "banner":
+        layers = [
+            {"id":"bg","name":"Background","type":"gradient","visible":True,"opacity":1.0,"blend":"normal","x":0,"y":0,"w":w,"h":h,"color1":pal["bg1"],"color2":pal["bg2"],"direction":"horizontal"},
+            {"id":"glow","name":"Glow","type":"ellipse","visible":True,"opacity":0.28,"blend":"normal","x":int(w*0.62),"y":int(-h*0.2),"w":int(h*1.2),"h":int(h*1.4),"fill":pal["accent"],"stroke":None,"stroke_w":0},
+            {"id":"panel","name":"Panel","type":"rect","visible":True,"opacity":0.16,"blend":"normal","x":int(w*0.04),"y":int(h*0.16),"w":int(w*0.62),"h":int(h*0.68),"radius":28,"fill":"#0b1220","stroke":pal["accent"],"stroke_w":2},
+            {"id":"accentbar","name":"Accent Bar","type":"rect","visible":True,"opacity":0.9,"blend":"normal","x":int(w*0.06),"y":int(h*0.22),"w":int(w*0.16),"h":10,"radius":8,"fill":pal["accent"],"stroke":None,"stroke_w":0},
+            {"id":"title","name":"Title","type":"text","visible":True,"opacity":1.0,"blend":"normal","x":int(w*0.06),"y":int(h*0.32),"text":title,"font_size":72,"color":"#F8FAFC","align":"left","max_width":int(w*0.56)},
+            {"id":"subtitle","name":"Subtitle","type":"text","visible":True,"opacity":0.95,"blend":"normal","x":int(w*0.06),"y":int(h*0.58),"text":subtitle,"font_size":34,"color":"#D6E3F3","align":"left","max_width":int(w*0.56)},
+        ]
+    else: # poster/square/thumbnail
+        layers = [
+            {"id":"bg","name":"Background","type":"gradient","visible":True,"opacity":1.0,"blend":"normal","x":0,"y":0,"w":w,"h":h,"color1":pal["bg1"],"color2":pal["bg2"],"direction":"vertical"},
+            {"id":"glow","name":"Glow","type":"ellipse","visible":True,"opacity":0.35,"blend":"normal","x":int(w*0.55),"y":int(-h*0.05),"w":int(w*0.55),"h":int(h*0.7),"fill":pal["accent"],"stroke":None,"stroke_w":0},
+            {"id":"panel","name":"Panel","type":"rect","visible":True,"opacity":0.22,"blend":"normal","x":int(w*0.06),"y":int(h*0.58),"w":int(w*0.88),"h":int(h*0.30),"radius":28,"fill":"#0b1220","stroke":pal["accent"],"stroke_w":2},
+            {"id":"accentbar","name":"Accent Bar","type":"rect","visible":True,"opacity":0.9,"blend":"normal","x":int(w*0.06),"y":int(h*0.56),"w":int(w*0.22),"h":10,"radius":8,"fill":pal["accent"],"stroke":None,"stroke_w":0},
+            {"id":"title","name":"Title","type":"text","visible":True,"opacity":1.0,"blend":"normal","x":int(w*0.09),"y":int(h*0.62),"text":title,"font_size":64 if h<=1080 else 84,"color":"#F8FAFC","align":"left","max_width":int(w*0.8)},
+            {"id":"subtitle","name":"Subtitle","type":"text","visible":True,"opacity":0.95,"blend":"normal","x":int(w*0.09),"y":int(h*0.74),"text":subtitle,"font_size":34 if h<=1080 else 42,"color":"#D6E3F3","align":"left","max_width":int(w*0.8)},
+            {"id":"badge","name":"Badge","type":"text","visible":True,"opacity":0.9,"blend":"normal","x":int(w*0.09),"y":int(h*0.10),"text":"ZYPHERE DESIGN","font_size":26,"color":pal["accent"],"align":"left","max_width":int(w*0.5)},
+        ]
     return {
         "ok": True,
         "id": pid,
         "name": title,
         "prompt": prompt,
+        "template": tpl,
         "size": {"w": w, "h": h},
         "version": 1,
         "engine": "zyphere_design_studio_v1",
         "honest_note": "In-house editable layered design (not Photoshop/Illustrator/diffusion).",
         "palette": pal,
-        "layers": [
-            {"id":"bg","name":"Background","type":"gradient","visible":True,"opacity":1.0,"blend":"normal",
-             "x":0,"y":0,"w":w,"h":h,"color1":pal["bg1"],"color2":pal["bg2"],"direction":"vertical"},
-            {"id":"glow","name":"Glow","type":"ellipse","visible":True,"opacity":0.35,"blend":"normal",
-             "x":int(w*0.55),"y":int(-h*0.05),"w":int(w*0.55),"h":int(h*0.7),"fill":pal["accent"],"stroke":None,"stroke_w":0},
-            {"id":"panel","name":"Panel","type":"rect","visible":True,"opacity":0.22,"blend":"normal",
-             "x":int(w*0.06),"y":int(h*0.58),"w":int(w*0.88),"h":int(h*0.30),"radius":28,"fill":"#0b1220","stroke":pal["accent"],"stroke_w":2},
-            {"id":"accentbar","name":"Accent Bar","type":"rect","visible":True,"opacity":0.9,"blend":"normal",
-             "x":int(w*0.06),"y":int(h*0.56),"w":int(w*0.22),"h":10,"radius":8,"fill":pal["accent"],"stroke":None,"stroke_w":0},
-            {"id":"title","name":"Title","type":"text","visible":True,"opacity":1.0,"blend":"normal",
-             "x":int(w*0.09),"y":int(h*0.62),"text":title,"font_size":64,"color":"#F8FAFC","align":"left","max_width":int(w*0.8)},
-            {"id":"subtitle","name":"Subtitle","type":"text","visible":True,"opacity":0.95,"blend":"normal",
-             "x":int(w*0.09),"y":int(h*0.74),"text":subtitle,"font_size":34,"color":"#D6E3F3","align":"left","max_width":int(w*0.8)},
-            {"id":"badge","name":"Badge","type":"text","visible":True,"opacity":0.9,"blend":"normal",
-             "x":int(w*0.09),"y":int(h*0.10),"text":"ZYPHERE DESIGN","font_size":26,"color":pal["accent"],"align":"left","max_width":int(w*0.5)},
-        ],
-        "history": [{"t": int(time.time()), "action":"create","note":"auto-designed from prompt"}],
+        "layers": layers,
+        "history": [{"t": int(time.time()), "action":"create","note":f"auto-designed from prompt (template={tpl})"}],
     }
+
+TEMPLATES = {
+    "poster": {"size":(1280,720),"name":"Poster"},
+    "square": {"size":(1080,1080),"name":"Social Square"},
+    "story": {"size":(1080,1920),"name":"Story/Reel"},
+    "banner": {"size":(1600,600),"name":"Banner"},
+    "logo": {"size":(1024,1024),"name":"Logo/Text Mark"},
+    "thumbnail": {"size":(1280,720),"name":"Thumbnail"},
+}
+
+def _detect_template(prompt:str):
+    p=(prompt or "").lower()
+    if any(k in p for k in ["โลโก้","logo","wordmark","ตรา"]): return "logo"
+    if any(k in p for k in ["story","reel","สตอรี่","รีล","แนวตั้ง"]): return "story"
+    if any(k in p for k in ["แบนเนอร์","banner","ปกเว็บ","cover"]): return "banner"
+    if any(k in p for k in ["โพสต์","instagram","square","1:1","จัตุรัส"]): return "square"
+    if any(k in p for k in ["thumbnail","ปกคลิป","ยูทูบ","youtube"]): return "thumbnail"
+    return "poster"
+
+
+def _extract_palette_from_image(path_or_url:str):
+    """Extract simple palette from local image/media path (in-house)."""
+    try:
+        path=str(path_or_url or "").strip()
+        if not path: return None
+        # allow /media/xxx
+        if path.startswith('/media/'):
+            path=os.path.join(MEDIA, path.split('/media/',1)[1])
+        if path.startswith('media/'):
+            path=os.path.join(ROOT, path.replace('/',os.sep))
+        if not os.path.isabs(path):
+            cand=os.path.join(MEDIA, os.path.basename(path))
+            if os.path.exists(cand): path=cand
+        if not os.path.exists(path): return None
+        im=Image.open(path).convert('RGB').resize((64,64))
+        px=list(im.getdata())
+        # quantize by simple binning
+        bins={}
+        for r,g,b in px:
+            k=((r//32),(g//32),(b//32))
+            bins[k]=bins.get(k,0)+1
+        top=sorted(bins.items(), key=lambda kv:-kv[1])[:5]
+        cols=[(min(255,k[0]*32+16),min(255,k[1]*32+16),min(255,k[2]*32+16)) for k,_ in top]
+        if not cols: return None
+        def hx(c): return '#%02x%02x%02x' % c
+        bg1=cols[0]; bg2=cols[1] if len(cols)>1 else cols[0]
+        accent=cols[2] if len(cols)>2 else cols[-1]
+        # ensure accent contrast
+        lum=lambda c:0.299*c[0]+0.587*c[1]+0.114*c[2]
+        if abs(lum(accent)-lum(bg1)) < 60 and len(cols)>3: accent=cols[3]
+        ink='#f8fafc' if lum(bg1) < 140 else '#111827'
+        return {"bg1":hx(bg1),"bg2":hx(bg2),"accent":hx(accent),"ink":ink,"source":"image"}
+    except Exception:
+        return None
 
 def _palette_from_prompt(prompt:str):
     p=(prompt or "").lower()
     # simple semantic palettes; learned bias can override accent later
-    if any(k in p for k in ["sea","ocean","น้ำ","ทะเล","ฟ้า","blue"]):
+    if any(k in p for k in ["sea","ocean","น้ำ","ทะเล","ฟ้า","blue","cyan"]):
         return {"bg1":"#0b2742","bg2":"#134b7a","accent":"#7dd3fc","ink":"#e6f4ff"}
     if any(k in p for k in ["forest","ธรรมชาติ","เขียว","ป่า","nature","green"]):
         return {"bg1":"#102418","bg2":"#2f6b4f","accent":"#a7f3d0","ink":"#ecfdf5"}
-    if any(k in p for k in ["warm","sun","sunset","อบอุ่น","ทอง","orange","ส้ม"]):
+    if any(k in p for k in ["warm","sun","sunset","อบอุ่น","ทอง","orange","ส้ม","coffee","กาแฟ","ครีม"]):
         return {"bg1":"#3a1d12","bg2":"#a4532a","accent":"#ffd38a","ink":"#fff7ed"}
-    if any(k in p for k in ["luxury","ทองคำ","gold","black"]):
+    if any(k in p for k in ["luxury","ทองคำ","gold","black","พรีเมียม","หรู"]):
         return {"bg1":"#141414","bg2":"#2b2114","accent":"#f2cc6b","ink":"#fff8e1"}
     if any(k in p for k in ["cute","ชมพู","pink","pastel"]):
         return {"bg1":"#3a1f33","bg2":"#7a3e6a","accent":"#f9a8d4","ink":"#fff1f7"}
+    if any(k in p for k in ["tech","cyber","neon","ai","อนาคต","ม่วง"]):
+        return {"bg1":"#0f172a","bg2":"#312e81","accent":"#22d3ee","ink":"#e0f2fe"}
     return {"bg1":"#111827","bg2":"#334155","accent":"#7dd3fc","ink":"#f8fafc"}
 
 # ---------- rendering ----------
@@ -306,9 +389,20 @@ def _learn(project:Dict[str,Any], quality:Dict[str,Any]):
 
 # ---------- public API ----------
 
-def create(prompt:str, size=(1280,720), title=None, subtitle=None, auto_learn=True) -> Dict[str,Any]:
+def create(prompt:str, size=(1280,720), title=None, subtitle=None, auto_learn=True, template=None, reference_image=None) -> Dict[str,Any]:
     _ensure()
-    project=default_project(prompt, size=size, title=title, subtitle=subtitle)
+    project=default_project(prompt, size=size, title=title, subtitle=subtitle, template=template)
+    if reference_image:
+        pal=_extract_palette_from_image(reference_image)
+        if pal:
+            project["palette"]=pal
+            for l in project.get("layers",[]):
+                if l.get("id")=="bg": l["color1"],l["color2"]=pal["bg1"],pal["bg2"]
+                if l.get("id") in ("glow","accentbar"): l["fill"]=pal["accent"]
+                if l.get("id")=="panel": l["stroke"]=pal["accent"]
+                if l.get("id")=="badge" and l.get("type")=="text": l["color"]=pal["accent"]
+            project["reference_image"]=str(reference_image)
+            project["history"].append({"t":int(time.time()),"action":"reference_palette","note":"applied palette from reference image"})
     # if visual_designer available, align palette/mood to its plan (self-thinking/analysis)
     plan=None
     try:
@@ -579,6 +673,7 @@ def status():
     return {"ok":True,"engine":"zyphere_design_studio_v1","generative_diffusion":False,
             "editable_layers":True,"svg_export":True,"png_export":True,
             "natural_language_edit":True,
+            "templates": list(TEMPLATES.keys()),
             "projects": len([x for x in os.listdir(PROJECTS) if x.endswith('.json')]) if os.path.isdir(PROJECTS) else 0,
             "runs": len(hist.get("runs") or []), "lessons": ls,
             "note":"In-house editable layered design (not Photoshop/Illustrator/diffusion)."}
