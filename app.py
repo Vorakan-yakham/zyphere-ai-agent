@@ -385,10 +385,23 @@ try:
                 out["actions"].append("self_brain_gap_logged")
         except Exception as e:
             out["actions"].append("self_brain_error:" + _clip(e, 120))
+        # Pick weakest world-knowledge domain first (self-directed learning)
+        focus_cat = None
+        try:
+            import world_knowledge_map as _WKM
+            kn_path = os.path.join(DATA_DIR, "knowledge.json")
+            kitems = (json.load(open(kn_path, encoding="utf-8")) or {}).get("items") or [] if os.path.exists(kn_path) else []
+            wl_state = (WORLD_LEARN.state if ('WORLD_LEARN' in globals() and WORLD_LEARN) else {}) or {}
+            cov = _WKM.coverage(kitems, wl_state)
+            pri = _WKM.priority_faculties(cov, 1)
+            focus_cat = pri[0] if pri else None
+            out["focus_category"] = focus_cat
+        except Exception:
+            focus_cat = None
         try:
             if 'WORLD_LEARN' in globals() and WORLD_LEARN and hasattr(WORLD_LEARN, 'run_once'):
-                wl = WORLD_LEARN.run_once(limit=8, category=None)
-                out["world_learn"] = {"ok": bool(wl.get("ok")), "new": wl.get("new"), "learned": wl.get("learned")} if isinstance(wl, dict) else wl
+                wl = WORLD_LEARN.run_once(limit=8, category=focus_cat)
+                out["world_learn"] = {"ok": bool(wl.get("ok")), "new": wl.get("new"), "learned": wl.get("learned"), "category": focus_cat} if isinstance(wl, dict) else wl
                 out["actions"].append("world_learn")
         except Exception as e:
             out["actions"].append("world_learn_error:" + _clip(e, 120))
@@ -399,6 +412,16 @@ try:
                 out["actions"].append("zy_brain_train")
         except Exception as e:
             out["actions"].append("zy_brain_train_error:" + _clip(e, 120))
+        # Practice design skill autonomously when the gap is visual/design-related
+        try:
+            dept = str(p.get("department") or "").lower()
+            if any(k in (topic + " " + question + " " + dept).lower() for k in ["ออกแบบ","design","poster","โลโก้","ภาพ","graphic","visual","ui"]):
+                import design_studio as _ds
+                dr = _ds.create("ฝึกออกแบบอัตโนมัติ: " + topic, size=(1280,720), template="poster")
+                out["design_practice"] = {"ok": bool(dr.get("ok")), "project_id": ((dr.get("project") or {}).get("id")), "score": ((dr.get("quality") or {}).get("score"))}
+                out["actions"].append("design_practice")
+        except Exception as e:
+            out["actions"].append("design_practice_error:" + _clip(e, 120))
         try:
             if 'TECH_RADAR' in globals() and TECH_RADAR and hasattr(TECH_RADAR, 'run'):
                 trd = TECH_RADAR.run(limit=4)
@@ -5786,6 +5809,16 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if u.path == "/api/autonomous/status":
             self._send_json(200, AUTO_MIND.status() if AUTO_MIND else {"ok": False, "error": "unavailable"})
+            return
+        if u.path == "/api/self-dev/status":
+            out = {"ok": True, "autonomous": AUTO_MIND.status() if AUTO_MIND else {"ok": False}, "world_learning": (WORLD_LEARN.status() if 'WORLD_LEARN' in globals() and WORLD_LEARN else {"ok": False}),
+                   "zy_brain": (ZY_BRAIN.status() if 'ZY_BRAIN' in globals() and ZY_BRAIN else {"ok": False}), "tech_radar": (TECH_RADAR.status() if 'TECH_RADAR' in globals() and TECH_RADAR else {"ok": False}),
+                   "design_studio": None}
+            try:
+                import design_studio as _ds; out["design_studio"] = _ds.status()
+            except Exception as e:
+                out["design_studio"] = {"ok": False, "error": str(e)[:120]}
+            self._send_json(200, out)
             return
         if u.path == "/api/external/search":
             q = urllib.parse.parse_qs(u.query)
